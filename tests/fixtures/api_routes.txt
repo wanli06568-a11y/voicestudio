@@ -28,7 +28,9 @@ DELETE /profiles/{profile_id}/attestation
 DELETE /profiles/{profile_id}/consent
 DELETE /projects/{project_id}
 DELETE /pronunciation/{entry_id}
+DELETE /system/api-activity
 GET /.well-known/voicestudio-speech
+GET /api/auth/whoami
 GET /api/cloud-sync/devices
 GET /api/cloud-sync/local
 GET /api/cloud-sync/local/keys
@@ -194,6 +196,7 @@ GET /startup/progress
 GET /stats/usage
 GET /sysinfo
 GET /system/activity
+GET /system/api-activity
 GET /system/asr-backends
 GET /system/diagnose
 GET /system/errors/recent
@@ -265,6 +268,7 @@ POST /dictation/prefs
 POST /dub/abort/{job_id}
 POST /dub/agent-fit
 POST /dub/cleanup-segments/{job_id}
+POST /dub/fork/{job_id}
 POST /dub/from-srt
 POST /dub/generate/{job_id}
 POST /dub/import-paired-srt/{job_id}
@@ -370,6 +374,7 @@ POST /system/logs/clear
 POST /system/logs/tauri/clear
 POST /system/network/disable
 POST /system/network/enable
+POST /system/network/rotate-pin
 POST /system/set-env
 POST /system/shutdown-intent
 POST /system/tailscale/disable

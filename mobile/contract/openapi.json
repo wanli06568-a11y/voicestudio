@@ -2750,6 +2750,53 @@
     "title": "DubClipChoice",
     "type": "object"
    },
+   "DubForkRequest": {
+    "description": "The id of the new job that will share a prepared job's media.",
+    "properties": {
+     "job_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Job Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job_id"
+    ],
+    "title": "DubForkRequest",
+    "type": "object"
+   },
+   "DubForkResponse": {
+    "description": "The new job, the job it was forked from and the shared media's length.",
+    "properties": {
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
+     "forked_from": {
+      "title": "Forked From",
+      "type": "string"
+     },
+     "job_id": {
+      "title": "Job Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "job_id",
+     "forked_from"
+    ],
+    "title": "DubForkResponse",
+    "type": "object"
+   },
    "DubIngestUrlRequest": {
     "properties": {
      "cookie_file": {
@@ -7554,6 +7601,26 @@
      }
     },
     "summary": "Create Session",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/whoami": {
+   "get": {
+    "description": "Report the caller's own resolved tier.\n\nThe capability document advertises the auth routes, and the 403 wording\nalready differs per tier, so a client can discover what it may do -- but\nonly by provoking an error on a real route. This answers the question\ndirectly for every tier, anonymous included, and echoes no credential.",
+    "operationId": "whoami_api_auth_whoami_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Whoami",
     "tags": [
      "auth"
     ]
@@ -13667,6 +13734,56 @@
      }
     },
     "summary": "Dub Export Stems"
+   }
+  },
+  "/dub/fork/{job_id}": {
+   "post": {
+    "description": "Create a new dubbing job over a prepared job's media.\n\nThe new job shares the source's video, audio and stems (hard-linked where\nthe volume allows) and starts with no transcript or renders of its own.",
+    "operationId": "dub_fork_dub_fork__job_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DubForkRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DubForkResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dub Fork"
    }
   },
   "/dub/from-srt": {
@@ -23096,6 +23213,23 @@
      }
     },
     "summary": "Network Enable"
+   }
+  },
+  "/system/network/rotate-pin": {
+   "post": {
+    "description": "Issue a new share PIN without closing the listener (see network_share.rotate_pin).",
+    "operationId": "network_rotate_pin_system_network_rotate_pin_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Network Rotate Pin"
    }
   },
   "/system/network/state": {
