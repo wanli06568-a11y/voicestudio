@@ -1417,9 +1417,10 @@ A file uv itself was still downloading starts again from zero.
 The next attempt deletes the unfinished parts a cancelled attempt left behind,
 so repeated retries do not fill the disk.
 
-**Resume after an interrupted setup** keeps the existing Python environment and
-installs only what is missing, from the same `.uv-cache`; it never evicts wheels
-that already finished downloading. A runtime whose setup finished is never shown
+**Resume after an interrupted setup** is offered after Cancel or after reopening
+the app. It keeps the existing Python environment and installs only what is
+missing, from the same `.uv-cache`; it never evicts wheels that already finished
+downloading. A runtime whose setup finished is never shown
 as interrupted, even if an old setup marker was left behind in
 `runtime\project`: VoiceStudio sees that setup completed after it and opens
 normally.
@@ -1888,6 +1889,8 @@ Windows or another program refused access to the port, often a reserved range
 `OMNIVOICE_PORT` to a different free port.
 
 ## Settings → Updates says "This build cannot update itself"
+
+On Linux, AUR and other repackaged installs update through the system package manager. The in-app updater supports AppImage and official `.deb` installs owned by dpkg with the Debian package tools available.
 
 Self-update needs the `app-update.yml` file that release installers ship in the app's resources folder. A custom, repackaged or locally built app without it used to fail with `ENOENT … app-update.yml` when you pressed Download; it now says so and offers no download. Install a release build from the [Releases page](https://github.com/debpalash/VoiceStudio/releases/latest) (or a beta from the same page) to get updates.
 

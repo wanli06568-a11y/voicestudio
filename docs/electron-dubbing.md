@@ -6,9 +6,10 @@
 
 ## Start a dub
 
-Open **Dubbing**. The project bar below the title shows the current project.
-**Switch project** opens the saved dubbing projects. Choose a project and
-confirm to return to its editor. **New project** opens a clean import workspace.
+Open **Dubbing**. The title bar shows the current project beside the page name.
+Select the project name (**Switch project**) to open the saved dubbing projects.
+Choose a project and confirm to return to its editor. **+** (**New project**)
+opens a clean import workspace. On narrow windows, title bar actions show as icons.
 If a dub is open, choose **Save and start new** to keep it in the project list,
 or **Start without saving** to discard the current draft. If you leave Dubbing
 during the save, the project still saves and the draft remains available.
@@ -169,7 +170,9 @@ preparation, reselect both SRTs to continue with the existing recording.
 VoiceStudio uses the original timestamps and transcript to cut a voice
 reference for each eligible line (3–15 seconds). For other lines, choose a
 saved voice in the editor. You can edit a line, audition it and regenerate it
-individually. Open the line’s **More** menu and choose **Choose take for clip export** to
+individually. Once the language has a dubbed track, each line’s **Regenerate
+this segment…** button renders that line and keeps the take; the headphones
+audition is not saved, and **Play generated audio** replays a saved take. Open the line’s **More** menu and choose **Choose take for clip export** to
 audition and select a recording. Each cue and language keeps up to four recent takes
 plus your selection. The choice survives reopening the project. Choose **Follow latest
 render** to export the line’s current render again. **Per-segment clips (.zip)** in
@@ -183,7 +186,7 @@ a shorter subtitle window uses FFmpeg from Settings → Audio tools.
 The five indicators now follow material → target text → voice/script → audio →
 listen/save. A chosen natural-script preference is saved but consolidation is an
 explicit operation after target text is ready. Translator/dialect/quality settings
-remain accessible under Advanced; the voice assignment board starts expanded.
+sit open in the inspector's Text pane, and the voice assignment board in its Cast pane.
 Settings → Review mode still adds the dismissible stage checkpoint above the
 transcript after transcription, translation and generation.
 
@@ -263,7 +266,8 @@ stays. See the [multi-speaker walkthrough](dubbing/multi-speaker-guide.md). When
 also opens local controls, constrained or scaled windows automatically use the main
 navigation rail so the transcript keeps the available width; expanding it remains an
 explicit temporary override.
-When several targets are selected, progress tabs above the transcript switch the
+When several targets are selected, the language picker beside the Transcript title
+switches the
 active language in one click while preserving every target for Translate All and
 Generate. Persisted provider error pages are discarded and restored to the source
 dialogue with a retryable error state. Restored errors stay attached to the affected
@@ -289,7 +293,7 @@ without moving the timeline out of view; timing controls remain available while
 editing long projects. Expanded rows, resized inline notices and dismissed errors
 retain their correct virtualized positions.
 
-The Dubbing pane has a Projects tab beside its controls that lists saved dub projects, newest first. Selecting a project and confirming opens it in place (it waits while a dub is running); the Projects workspace remains the place to save, rename and delete.
+The project name in the title bar opens the saved dub projects in the Dubbing pane, newest first; **Project setup**, beside the page name, opens and closes the controls. Selecting a project and confirming opens it in place (it waits while a dub is running); the Projects workspace remains the place to save, rename and delete.
 Timeline waveform peaks and onsets are computed once by the backend and cached as a
 small JSON payload; Chromium never decodes the full separated-vocals WAV to draw the
 timeline. Video previews are written atomically with MP4 fast-start metadata and are
@@ -363,9 +367,17 @@ parsed 165 usable cues.
 
 A disconnected preparation or generation stream retains its existing task for Resume or Cancel. Editing and new jobs remain disabled until that task finishes or cancellation is confirmed; reconnecting never creates a replacement generation. A task already absent from the backend counts as cancelled. A task the backend settled while the stream was down ends with that outcome on Resume and frees the workspace: when the backend process dies mid-task (an out-of-memory kill, a crash), the restarted backend marks the task failed, and its replayed stream ends with that failure instead of stopping without a terminal event. If the backend cannot confirm cancellation, Change file explicitly abandons the unreachable local recovery record so the workspace cannot become permanently blocked.
 
-The setup sidebar groups the source, target language and translation engine, timing,
-production overrides and export choices into stable sections. Translation quality and
-its options stay visible; other advanced controls open when requested. Before media is loaded, the main workspace presents the
+The setup sidebar is an inspector: below the project guide and the merge-into-sentences
+row, an icon tab bar (Source, Text, Cast, Timing, Voice, Export) shows one pane at a
+time, with no accordions. Each pane is a flat sheet of small-caps sections and dense
+control rows; arrow, Home and End keys move between tabs (reversed in right-to-left
+languages). It adapts to its own width: in a very narrow sidebar the tabs and timing
+modes show icons alone (their names stay in tooltips and for screen readers), format
+tiles fill as many columns as fit, and wrapping rows replace clipped ones. The inspector follows the
+guide: when the next step settles on a new one (source, text, voice or export), its
+pane opens, while a running job's temporary step moves nothing. Choosing a guide step
+opens its pane. The Cast tab appears once speakers are known and shows their count;
+Timing steps aside while a merged script is in use. Before media is loaded, the main workspace presents the
 three actual steps—upload and transcribe, translate, generate—and hides inactive
 generation actions.
 
@@ -427,7 +439,9 @@ bounded measured-speech loop to rewrite only timing misses before rerendering. T
 is stored per target language, so every translated track keeps that behavior after language switches
 and draft reloads. Cancelling Dubbing also terminates the local agent process tree.
 
-Export options expand inside the existing sidebar. Users can select included video
+Export options sit in the inspector's Export pane, with Play, the listened check and
+an Audio only switch for the preview above them. Formats are icon tiles (file type plus a short name; the full name is
+the tile's label and tooltip). Users can select included video
 tracks and the default track, background mixing, burned subtitles, dual layout and
 karaoke (disabled with dual layout). Audio supports WAV or MP3 with bitrate choice;
 SRT/VTT/ASS sidecars and per-language stem/segment ZIPs use the existing backend.
@@ -458,8 +472,15 @@ Browser fixtures verify MP3/SRT/TXT downloads, UTF-8 transcript bytes, query opt
 unit tests cover video/package parameters. Real rendered exports, batch presets
 and native save dialogs remain unverified or incomplete.
 
-Timing options now match Tauri: Concise, Smart Fit, Stretch Video and Lip sync.
+Timing options now match Tauri: Lip sync (the default), Concise, Smart Fit and Stretch Video.
 Voice matching offers per-line references or one consistent reference per speaker.
+Across the setup sidebar, explanations sit in info tips beside the control they
+describe (translator, translation quality, translation refinements, style
+instructions, export format, background, burned-in and karaoke subtitles, and the
+save destination); warnings and status notes are one line with an icon. Voice
+controls are one row per slider, with Reset as an icon in the section header. The
+Timing pane is a toolbox: the modes and voice match are icon buttons explained by
+their tooltips, and automatic fitting is a switch with an info tip.
 Manually selected saved voices use their stored reference recording and transcript
 on every segment, including designed voices and clones with style instructions.
 A locked voice uses its locked take; legacy instruction-only voices still use
@@ -477,8 +498,8 @@ ASR retry browser coverage includes stream interruption, reload with zero automa
 requests and successful explicit retry. Cancel releases recovery only after the
 backend acknowledges it. A real mid-ASR disconnect remains unverified.
 
-Spoken-language and speaker-count hints are available in a collapsed sidebar
-section. Automatic detection remains the default. Explicit language hints reach
+Spoken-language and speaker-count hints are available in the Source pane's
+Advanced section. Automatic detection remains the default. Explicit language hints reach
 both local uploads and URL ingest; speaker counts (1?20) reach transcription and
 persist through retries, drafts and projects. Browser checks exercise selection,
 reload and retry; unit tests inspect both file and URL request bodies. These are
@@ -567,7 +588,7 @@ timeline segment. A single operation applies a saved voice, per-segment target
 language reset/override, or deletion to the selection and records one undo step.
 Select all and Clear keep large transcripts manageable while generation is idle.
 
-The resizable Project setup pane groups source, target and casting. A prepared file appears as a compact source row. Automatic cast matching is the default, so its overrides start folded. Voice chips wrap instead of requiring horizontal scrolling. Segment rows show the original text only when it differs from the editable text, retaining source comparison after translation without duplicating every unmodified transcript.
+The resizable Project setup pane groups source, target and casting. A prepared file appears as a compact source row. Automatic cast matching is the default, so its overrides start folded. The source row's settings are one line each with an icon (spoken language, SRT language, background); the dub language is shown only in the Dub into step. Voice chips sit in an even two-column grid instead of requiring horizontal scrolling; preset names that open with an emoji show no second icon. How to cast (drag a chip or press Enter on a speaker) is behind the info button beside Voices, and each speaker is one row with its voice picker. Segment rows show the original text only when it differs from the editable text, retaining source comparison after translation without duplicating every unmodified transcript.
 
 Below 40rem of workspace width, Dubbing stacks its controls above the editor with controls limited to 40% of the available height. Both regions retain independent scrolling.
 
@@ -672,18 +693,26 @@ The field accepts up to 5,000 characters and is locked while work is running.
 
 Translation and timing rewrites use the same footer area as Repair Agent. It opens
 with live CLI stdout/stderr in **Logs**; **Translations** shows original text beside
-validated translated output. The details stay open during and after translation;
-the status, language, elapsed time and Cancel action remain visible. Output from each language stays available
+validated translated output. Details start open and can be folded with the arrow
+and resized; both choices are remembered. The status, language, elapsed time,
+progress bar and Cancel action stay visible either way. While a request runs, the
+footer shows how many segments were sent and when output last arrived. Output from each language stays available
 until dismissed, the app reloads, or translation starts in another project. Logs are bounded to the
 latest 250,000 characters per run and are not saved into project files.
 
-The counter tracks validated returned segments, not estimated progress. A CLI may
+The counter tracks validated returned segments, not estimated progress. With several
+languages the bar advances as each one finishes; for a single running request it only
+shows activity. A CLI may
 stream logs while withholding its translation JSON until completion; API-backed
 translation currently returns one response, so its count updates when that response
 arrives. No fabricated percentage is shown. Errors remain visible, with Retry for
 failed translation work in the same project. API retries use failed segments when
 available; an incomplete CLI response requires retrying that language. Cancel stops
 the active translation and prevents late results from applying.
+
+While a dub job runs, the arrow beside its status opens the current segment and
+line, elapsed time, timing passes and each language of a multi-language run. The
+panel stays as you left it.
 
 ### Long timelines and duplicate ASR context
 
@@ -800,12 +829,23 @@ both opaque tokens and job-root containment; they never point into mutable
 published-track caches. On filesystems supporting hard links, auditions reuse
 the existing WAV storage; other systems copy it.
 
+A `dub_timing_overflow` error event carries `speech_s` and `room_s` in seconds:
+the line's speech as it was measured, after any fitting its timing mode had
+applied, and the time it was allowed. The difference is how far the line ran
+over when it was measured, not an exact amount to change it by: Smart Fit
+accepts speech up to 20 ms longer than `room_s`, and a line whose text or cue
+changes is measured again.
+
 ### Project guide and generation review
 
 The project guide replaces the dismissible stage banner. It tracks five steps:
 source/script prepared, target language and cast assigned, target text available,
-current audio generated, and audio exported. It highlights the next action and
-links back to the relevant controls. Target text requires every spoken line,
+current audio generated, and audio exported. The steps are one row of icons
+(a check once done, a ring on the next step, a spinner while it runs) with a
+one-word label each; the full name and state are in the tooltip and accessible
+name. The header shows the next step, its how-to in an info tip, and progress as
+n/5. A blocked audio step shows its reason as one warning line.
+It highlights the next action and links back to the relevant controls. Target text requires every spoken line,
 not merely one translation anywhere. Text availability does not claim a human
 review. A prior track or partial take does not certify a current final render;
 the guide compares the completed request with the editor's current inputs.
@@ -879,7 +919,10 @@ Saved copies of the same source use the timing of the mix currently published
 for that source, including when another copy has rendered it again.
 On wide windows the picture and transcript share a resizable divider above
 the timeline. Drag the divider or focus it and use the arrow keys. Double-click
-to restore its proportional width. Narrow panes stack vertically. **Edit** below
+to restore its proportional width. Narrow panes stack vertically, and so does a
+tall editor (taller than it is wide, as on a portrait or 4K monitor): the picture
+sits on top at its 16:9 height, up to under half the editor, with the transcript
+filling the rest above the timeline. **Edit** below
 the picture focuses the line at the playhead. It skips an interval whose cue
 was deleted from the draft and keeps an active narration script in its own
 language. The monitor, transcript jumps and
@@ -905,7 +948,10 @@ claim to know its local path.
 
 ### Optional natural narration script
 
-After target text is ready, **Prepare natural script** consolidates subtitle
+It is one always-visible row above the inspector: **Merge into sentences** with
+an info tip, a Compare icon (subtitles beside the script) and an on/off switch;
+there is no accordion. Until target text is ready the switch is unavailable and
+its tooltip says why. After target text is ready, turning the switch on consolidates subtitle
 fragments into speech blocks without a model call or rewriting words. Blocks
 stop at voice/speaker/delivery changes, pauses of at least 1.2 s, and phrase
 boundaries; a 25 s / 500 character limit bounds joins (an already longer single
@@ -913,11 +959,11 @@ cue is retained). Each block links its original subtitle IDs. Edit, split,
 merge, time, audition and regenerate blocks through the existing editor.
 
 Subtitles are retained as a separate caption snapshot, including translated
-text, imported markup and cue timings. **Return to subtitle segments** restores
+text, imported markup and cue timings. Turning the switch off restores
 that editor; preparing again resumes the edited script when its source is
 unchanged. A language change returns to the subtitle editor. New SRT imports
 clear the old script. Script state persists in drafts and saved projects;
-**Save dubbing script** exports a versioned `.dub.json` with captions, blocks,
+the row's Save icon exports a versioned `.dub.json` with captions, blocks,
 source IDs, voice bindings and, after generation, actual audio positions.
 
 Narration requests carry `timing_strategy=narration` plus `caption_segments` and
@@ -950,7 +996,7 @@ cues. Requests whose source-linked windows differ from the original SRT or overl
 are rejected before synthesis. JSON script exports use version 2 with the fixed
 window timing contract.
 
-The Dub sidebar’s Projects tab now has a visible delete action per saved project,
+The Dub sidebar’s project list now has a visible delete action per saved project,
 with confirmation, running-job protection, double-submit protection and retry on
 failure. This removes the saved project record only; media, voice profiles and
 rendered audio remain. Deleting an open saved record detaches its ID while leaving

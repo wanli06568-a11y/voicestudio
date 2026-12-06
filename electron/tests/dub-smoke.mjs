@@ -392,9 +392,12 @@ try {
     await startMedia(player);
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
     await player.evaluate((media) => media.pause());
-    await page.getByRole('button', { name: 'Audio only', exact: true }).click();
+    // The preview mode is a switch in the inspector's Export pane.
+    await page.getByRole('tab', { name: 'Export options', exact: true }).click();
+    const audioOnly = page.getByRole('switch', { name: 'Audio only', exact: true });
+    await audioOnly.click();
     await page.locator('audio[src*="/dub/audio/fixture"]').waitFor();
-    await page.getByRole('button', { name: 'Watch video', exact: true }).click();
+    await audioOnly.click();
     await player.waitFor({ state: 'visible' });
     await page.setViewportSize({ width: 1400, height: 600 });
     await page.waitForFunction(() => {
@@ -404,6 +407,27 @@ try {
       return layout && getComputedStyle(layout).display === 'grid' && picture && preview &&
         picture.clientHeight > 102 && Math.abs(preview.getBoundingClientRect().height - picture.clientHeight) <= 1;
     });
+    // A tall editor stacks the picture over the script instead of leaving a
+    // tall column of black around a widescreen frame.
+    await page.setViewportSize({ width: 1400, height: 2000 });
+    await page.waitForFunction(() => {
+      const layout = document.querySelector('.dub-workspace-layout[data-split]');
+      const monitor = layout?.querySelector(':scope > [data-slot="dub-monitor"]');
+      const picture = monitor?.querySelector('[data-slot="dub-monitor-picture"]');
+      const script = layout?.querySelector('.dub-script-pane');
+      if (!layout || !monitor || !picture || !script) return false;
+      const box = (node) => node.getBoundingClientRect();
+      const editor = box(layout);
+      return (
+        Math.abs(box(monitor).width - editor.width) <= 1 &&
+        box(script).top >= box(monitor).bottom - 1 &&
+        box(picture).height <= editor.width * 0.5625 + 1 &&
+        box(script).height > box(picture).height &&
+        getComputedStyle(layout.querySelector('.dub-monitor-divider')).display === 'none'
+      );
+    });
+    if (process.env.VOICESTUDIO_TALL_SCREENSHOT)
+      await page.screenshot({ path: process.env.VOICESTUDIO_TALL_SCREENSHOT });
     await page.setViewportSize({ width: 1400, height: 900 });
     const resizePreview = page.locator('.dub-monitor-divider');
     await resizePreview.waitFor({ state: 'visible' });
@@ -507,6 +531,8 @@ try {
   assert.equal(await (await editSegment(0)).inputValue(), 'Hello');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.equal(await segmentRows.count(), 2);
+  // Replacing the subtitles lives in the inspector's Source pane.
+  await page.getByRole('tab', { name: 'Prepare source', exact: true }).click();
   await page
     .locator('input[type=file]')
     .nth(1)
@@ -522,8 +548,8 @@ try {
   await waitForSegmentText(0, 'Imported subtitle');
   await page.getByText('2 skipped (malformed)', { exact: true }).waitFor();
   const translatorPicker = page.getByRole('group', { name: 'Translator', exact: true });
-  // The translator and quality choices sit under the translation panel's Advanced.
-  await page.locator('details:has([role=group][aria-label="Translator"]) > summary').click();
+  // The translator and quality choices sit open in the inspector's Text pane.
+  await page.getByRole('tab', { name: 'Dub into', exact: true }).click();
   await translatorPicker.getByRole('button', { name: 'Agent', exact: true }).click();
   await page.getByRole('button', { name: 'Translate', exact: true }).click();
   await waitForSegmentText(0, 'Agent: Imported subtitle');
@@ -545,20 +571,17 @@ try {
   ]);
   assert.equal(generation, undefined, 'translation must remain reviewable before generation');
   await translatorPicker.getByRole('button', { name: 'Argos', exact: true }).click();
-  // Quality choices share that open Advanced section.
+  // Quality choices share that pane.
   await page.getByRole('button', { name: 'Cinematic', exact: true }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Cinematic', exact: true }).click();
   // Every line already has a translation, so the same button now retranslates.
   await page.getByRole('button', { name: 'Translate all again', exact: true }).click();
   await waitForSegmentText(0, 'Hola');
   assert.equal(translations[0].quality, 'cinematic');
-  await page
-    .locator('summary')
-    .filter({ hasText: /^Timing$/ })
-    .click();
+  await page.getByRole('tab', { name: 'Timing', exact: true }).click();
   await page.getByRole('button', { name: 'Stretch Video', exact: true }).click();
   await page.getByRole('button', { name: 'Consistent', exact: true }).click();
-  await page.locator('summary').filter({ hasText: 'Voice controls' }).click();
+  await page.getByRole('tab', { name: 'Voice controls', exact: true }).click();
   await page.getByRole('slider', { name: 'Steps', exact: true }).press('End');
   await page.getByRole('slider', { name: 'CFG', exact: true }).press('Home');
   await page.getByRole('slider', { name: 'Speed', exact: true }).press('Home');
@@ -578,17 +601,14 @@ try {
   await page.reload();
   script = await editSegment(0);
   assert.equal(await script.inputValue(), 'Hola mundo');
-  // The quality choice survives a reload, under the translation panel's Advanced.
-  await page.locator('details:has([role=group][aria-label="Translator"]) > summary').click();
+  // The quality choice survives a reload.
+  await page.getByRole('tab', { name: 'Dub into', exact: true }).click();
   await page.getByRole('button', { name: 'Cinematic', exact: true }).waitFor({ state: 'visible' });
   assert.equal(
     await page.getByRole('button', { name: 'Cinematic', exact: true }).getAttribute('aria-pressed'),
     'true',
   );
-  await page
-    .locator('summary')
-    .filter({ hasText: /^Timing$/ })
-    .click();
+  await page.getByRole('tab', { name: 'Timing', exact: true }).click();
   assert.equal(
     await page
       .getByRole('button', { name: 'Stretch Video', exact: true })
@@ -602,6 +622,7 @@ try {
     'true',
   );
   fallback = true;
+  await page.getByRole('tab', { name: 'Dub into', exact: true }).click();
   await page.getByRole('button', { name: 'Autofit', exact: true }).click();
   await page.getByRole('button', { name: 'Translate all again', exact: true }).click();
   await page
@@ -916,8 +937,7 @@ try {
 
   // Cleanup must expose progress and Cancel even with a finished dub and setup closed.
   if ((await setup.getAttribute('aria-expanded')) !== 'true') await setup.click();
-  await page.locator('[data-slot="secondary-sidebar"]')
-    .getByRole('button', { name: 'Collapse pane', exact: true }).press('Enter');
+  await setup.press('Enter');
   assert.equal(await setup.evaluate((button) => button === document.activeElement), true);
   assert.equal(await setup.getAttribute('aria-expanded'), 'false');
   let finishCleanup;
@@ -946,7 +966,10 @@ try {
       await page.getByRole('switch', { name: 'Burn into video', exact: true }).isDisabled(),
       true,
     );
-    await page.getByText('Stretch Video: export subtitles separately.', { exact: true }).waitFor();
+    // The reason sits in the row's info tip, named by its text.
+    await page
+      .getByRole('button', { name: 'Stretch Video: export subtitles separately.', exact: true })
+      .waitFor();
   }
   const exportRequests = [];
   let rejectExport = false;
@@ -959,6 +982,7 @@ try {
     );
   });
   await page.route('**/api/export/record', (route) => route.fulfill({ json: { ok: true } }));
+  await page.getByRole('tab', { name: 'Export options', exact: true }).click();
   await page.getByRole('button', { name: 'MP3 · compressed', exact: true }).click();
   await page.getByRole('button', { name: '320 kbps', exact: true }).click();
   // #2964: the background bed level reaches the export while the background is mixed in.
@@ -968,9 +992,7 @@ try {
   await page.getByText('110%', { exact: true }).waitFor();
   rejectExport = true;
   await page.getByRole('button', { name: 'Save…', exact: true }).click();
-  const exportOptions = page.locator('details').filter({
-    has: page.locator('summary').filter({ hasText: 'Export options' }),
-  });
+  const exportOptions = page.locator('[data-slot="dub-export"]');
   await exportOptions.getByRole('alert').waitFor();
   assert.equal(await page.getByText('private backend trace').count(), 0);
   assert.equal(exportRequests.at(-1).searchParams.get('preserve_bg'), 'true');
@@ -1395,6 +1417,8 @@ try {
   const revealSetup = async () => {
     const setup = page.getByRole('button', { name: 'Project setup', exact: true });
     if (await setup.getAttribute('aria-expanded') === 'false') await setup.click();
+    // The file row lives in the inspector's Source pane.
+    await page.getByRole('tab', { name: 'Prepare source', exact: true }).click();
   };
   const useLink = async () => {
     await revealSetup();
@@ -1898,6 +1922,31 @@ try {
   if (video) assert.equal(mediaHeadRequests, 0);
   if (process.env.VOICESTUDIO_SCREENSHOT)
     await page.screenshot({ path: process.env.VOICESTUDIO_SCREENSHOT });
+  // Project actions share the title bar: one row, with nothing overlapping when narrow.
+  const viewport = page.viewportSize();
+  for (const width of [viewport.width, 900, 640]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    await page.waitForTimeout(200);
+    const titlebar = page.locator('[data-slot="workspace-header"]').filter({
+      has: page.locator('[data-slot="dub-project-navigation"]'),
+    });
+    const boxes = await titlebar.locator('button:visible, a:visible').evaluateAll((items) =>
+      items.map((item) => {
+        const { left, right, width } = item.getBoundingClientRect();
+        return { left, right, width };
+      }),
+    );
+    boxes.sort((a, b) => a.left - b.left);
+    assert.ok(boxes.length >= 4, `title bar actions missing at ${width}px`);
+    boxes.forEach((box, index) => {
+      assert.ok(box.width >= 24, `title bar action squeezed at ${width}px`);
+      assert.ok(
+        !index || box.left >= boxes[index - 1].right - 1,
+        `title bar actions overlap at ${width}px`,
+      );
+    });
+  }
+  await page.setViewportSize(viewport);
   // The recovery panel's picker must target the newly mounted import input.
   await page.evaluate(() => {
     sessionStorage.setItem('voicestudio.test.timeline-draft', JSON.stringify({

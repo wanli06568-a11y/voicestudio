@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent, type RefObject } from 'react';
 import { useStore } from '@tanstack/react-store';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { CheckIcon, FileTextIcon, LinkIcon, UploadIcon } from 'lucide-react';
+import { CheckIcon, FileTextIcon, LinkIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { describeError } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { DubSourceOptions } from './dub-source-options';
 import { cn } from '@/lib/utils';
 import { LANG_CODES } from '@shared/utils/languages';
 import { DUB_CARD, DubFieldRow, DubStepHeading } from './dub-section';
+import { DubInspectorSection } from './dub-inspector';
 import { setDubProduction, type DubSession } from './dub-session';
 import {
   clearDubInputFiles,
@@ -20,6 +21,7 @@ import {
   type PrepareInputResult,
   type DubInputOptions,
 } from './dub-input-selection';
+import { DubSourceFacts } from './dub-source-facts';
 import { DubSourceRow } from './dub-source-row';
 import { DubUrlForm } from './dub-url-form';
 
@@ -204,6 +206,8 @@ export function DubSourcePanel({
     <DubFieldRow label={t('dub.num_speakers_label')}>
       <Input
         type="number"
+        // A fixed width leaves the label room; a full-width field hid it.
+        className="h-8 w-20 shrink-0"
         aria-label={t('dub.num_speakers_label')}
         min={1}
         max={20}
@@ -221,9 +225,9 @@ export function DubSourcePanel({
     <section
       data-slot="dub-source-panel"
       className={cn(
-        DUB_CARD,
         'space-y-3',
-        !session.jobId && 'rounded-2xl p-4 sm:p-6',
+        // A card on the start screen; a flat sheet once it sits in the inspector.
+        !session.jobId && [DUB_CARD, 'rounded-2xl p-4 sm:p-6'],
         dragging && 'border-primary/60 bg-primary/5',
       )}
       onDragEnter={(e) => {
@@ -240,11 +244,16 @@ export function DubSourcePanel({
         if (!locked) Array.from(e.dataTransfer.files).forEach(choose);
       }}
     >
-      {(!staging || !initialChoice) && (
-        <DubStepHeading step={1}>
-          {t(staging ? 'dub.prepare_project' : 'dub.flow_material_ready')}
-        </DubStepHeading>
-      )}
+      {(!staging || !initialChoice) &&
+        (session.jobId ? (
+          <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t(staging ? 'dub.prepare_project' : 'dub.flow_material_ready')}
+          </h3>
+        ) : (
+          <DubStepHeading step={1}>
+            {t(staging ? 'dub.prepare_project' : 'dub.flow_material_ready')}
+          </DubStepHeading>
+        ))}
       <input
         ref={inputRef}
         type="file"
@@ -389,12 +398,7 @@ export function DubSourcePanel({
               <p className="text-xs text-warning">{t('dub.flow_choose_source')}</p>
             )}
           {!initialChoice && (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={locked}
-              onClick={clearDubInputFiles}
-            >
+            <Button size="xs" variant="ghost" disabled={locked} onClick={clearDubInputFiles}>
               {t('common.clear')}
             </Button>
           )}
@@ -425,27 +429,11 @@ export function DubSourcePanel({
               {subtitleControl}
             </div>
           )}
-          <dl className="space-y-2 text-xs">
-            <div>
-              <dt className="text-muted-foreground">{t('dub.source_language')}</dt>
-              <dd>{sourceName}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t('dub.flow_srt_language')}</dt>
-              <dd>{importedName || t('dub.num_speakers_auto')}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t('dub.target_language')}</dt>
-              <dd>{session.target}</dd>
-            </div>
-          </dl>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              session.separateBackground === false || session.subtitleOnly
-                ? 'dub.flow_background_no'
-                : 'dub.flow_background_yes',
-            )}
-          </p>
+          <DubSourceFacts
+            spoken={sourceName}
+            subtitles={importedName || t('dub.num_speakers_auto')}
+            keepsBackground={session.separateBackground !== false && !session.subtitleOnly}
+          />
           {session.subtitleImport && (
             <p role="status" className="break-words text-xs text-emerald-600 dark:text-emerald-400">
               ✓{' '}
@@ -464,16 +452,19 @@ export function DubSourcePanel({
               )}
             </p>
           )}
-          <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground">
-              {t('dub.flow_source_tools')}
-            </summary>
-            <div className="mt-3 space-y-2">
-              <p className="text-xs text-warning">{t('dub.flow_replace_srt')}</p>
+          <DubInspectorSection title={t('dub.flow_source_tools')}>
+            <div className="space-y-2">
+              <p
+                title={t('dub.flow_replace_srt')}
+                className="flex min-w-0 items-center gap-1.5 text-xs text-warning"
+              >
+                <TriangleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="line-clamp-2">{t('dub.flow_replace_srt')}</span>
+              </p>
               {subtitleControl}
               {speakersRow}
             </div>
-          </details>
+          </DubInspectorSection>
         </>
       )}
     </section>
