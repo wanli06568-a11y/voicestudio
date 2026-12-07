@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep each outside contributor to at most two open pull requests.
 
-Run from the base branch on ``pull_request_target`` (opened / reopened). The
+An owner runs it by hand for one pull request (.github/scripts/owner_run.py). The
 repository owner, organisation members, collaborators and bots are exempt. For
 anyone else, their oldest ``LIMIT`` other open pull requests stay open; the
 opened or reopened one, and any other beyond the limit, is closed with a comment explaining the limit, so review and CI capacity go to
@@ -16,6 +16,10 @@ import json
 import os
 import sys
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from owner_run import SCHEDULE, load_event, pull_request_event  # noqa: E402
 
 API = "https://api.github.com"
 LIMIT = 2
@@ -80,24 +84,47 @@ def open_pulls(repo: str, token: str) -> list[dict]:
     return pulls
 
 
-def main() -> int:
-    token = os.environ["GITHUB_TOKEN"]
-    repo = os.environ["GITHUB_REPOSITORY"]
-    number = int(os.environ["PR"])
-    author = os.environ["AUTHOR"]
-    if is_exempt(os.environ.get("ASSOCIATION", ""), os.environ.get("AUTHOR_TYPE", "")):
-        print(f"#{number}: {author} is exempt")
-        return 0
-    kept, to_close = plan(number, author, open_pulls(repo, token))
-    if not to_close:
-        print(f"#{number}: within the limit")
-        return 0
+def close_beyond_limit(repo: str, token: str, author: str, kept: list[int], to_close: list[int]) -> None:
     others = ", ".join(f"#{n}" for n in kept)
     for closing in to_close:
         _api("POST", f"/repos/{repo}/issues/{closing}/comments", token,
              {"body": MESSAGE.format(open_count=len(kept), others=others)})
         _api("PATCH", f"/repos/{repo}/pulls/{closing}", token, {"state": "closed"})
         print(f"#{closing}: closed ({author} keeps {others} open)")
+
+
+def sweep(repo: str, token: str) -> None:
+    """Every outside contributor keeps their oldest open pull requests; the newest beyond the limit close."""
+    pulls = open_pulls(repo, token)
+    authors: dict[str, list[dict]] = {}
+    for pr in pulls:
+        user = pr.get("user") or {}
+        if not is_exempt(pr.get("author_association", ""), user.get("type", "")):
+            authors.setdefault(user.get("login", ""), []).append(pr)
+    for author, own in sorted(authors.items()):
+        if len(own) > LIMIT:
+            newest = max(int(pr["number"]) for pr in own)
+            close_beyond_limit(repo, token, author, *plan(newest, author, pulls))
+
+
+def main() -> int:
+    token = os.environ["GITHUB_TOKEN"]
+    repo = os.environ["GITHUB_REPOSITORY"]
+    event_name, event = load_event()
+    if event_name == SCHEDULE:
+        sweep(repo, token)
+        return 0
+    pr = pull_request_event(lambda path: _api("GET", path, token), repo, event)["pull_request"]
+    number, user = int(pr["number"]), pr.get("user") or {}
+    author = user.get("login", "")
+    if is_exempt(pr.get("author_association", ""), user.get("type", "")):
+        print(f"#{number}: {author} is exempt")
+        return 0
+    kept, to_close = plan(number, author, open_pulls(repo, token))
+    if not to_close:
+        print(f"#{number}: within the limit")
+        return 0
+    close_beyond_limit(repo, token, author, kept, to_close)
     return 0
 
 

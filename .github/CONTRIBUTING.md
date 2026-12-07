@@ -221,8 +221,9 @@ Open an [issue](https://github.com/debpalash/VoiceStudio/issues/new) with:
 ### Pull Requests
 
 **At most two open pull requests per contributor.** Unless you are the owner, a
-member or a collaborator, keep no more than two pull requests open at once. A
-third one, including one you reopen, is closed automatically with a comment (`.github/workflows/pr-limit.yml`);
+member or a collaborator, keep no more than two pull requests open at once.
+Within about 15 minutes the limit check keeps your two oldest open pull requests
+and closes any newer one with a comment (`.github/workflows/pr-limit.yml`);
 reopen or resubmit it once one of your open pull requests is merged or closed.
 Batch related small fixes into one pull request rather than opening many.
 
@@ -493,8 +494,9 @@ for an AI agent, no "Generated with …" line, no agent session or share links
 `commit-identity` check fails PRs that carry them. Co-authors who are people
 are welcome, including people with first names that also name an agent, such
 as Claude, Jules, or Devin. Known agent email addresses remain blocked. The
-identity workflow runs the base branch's policy and publishes `Commit identity
-policy`; changing the checker or workflow in your PR does not bypass it.
+identity workflow runs `main`'s policy (within about 15 minutes of a change,
+or when a maintainer starts it) and publishes `Commit identity policy`; changing the checker or workflow in your PR
+does not bypass it.
 
 Keep one open PR per head commit. CLA checks reject duplicate heads because
 GitHub commit statuses are shared by SHA, even when PR descriptions or authors
@@ -605,11 +607,14 @@ test-only PR. Docker Hub overview edits still publish through the small
   Markdown, while the secret scan always runs (rule: its own `changes` job).
   The Docker image build on `main` skips merges that only touch `docs/`, `mobile/`,
   `changelog.d/` or `CHANGELOG.md`.
-- **Closed PRs stop their CI:** merging or closing a PR cancels its queued and
-  running pull-request workflows (`.github/workflows/cancel-closed-pr-runs.yml`);
-  the repository is capped at 20 concurrent jobs, so they would only delay others.
-  Maintainers can run the same cleanup for the whole repository from the Actions
-  tab (`cancel-closed-pr-runs`, dry run by default). The sweep requests cancellation
+- **Closed PRs stop their CI:** every 15 minutes a sweep cancels the queued and
+  running pull-request workflows of merged or closed PRs
+  (`.github/workflows/cancel-closed-pr-runs.yml`; maintainers can also run it
+  from the Actions tab, dry run by default); the repository is capped at 20
+  concurrent jobs, so they would only delay others. Like the CLA, commit
+  identity and PR limit checks, it runs from `main` on a timer or by hand,
+  never on a pull request event
+  ([docs/maintainers/repository-settings.md](../docs/maintainers/repository-settings.md#running-the-pull-request-checks)). The sweep requests cancellation
   incrementally within a four-minute work budget, leaving time for its final
   bounded request before the five-minute job limit. Accepted requests are not
   proof of completed cancellation; HTTP 409 refusals are reported as skipped.
@@ -819,15 +824,17 @@ and signatures remain welcome after the deadline. The timer begins when the
 reminder first detects an unsigned contributor; a deadline already shown on a
 pull request (14 days, before this changed) keeps its date.
 
-While the person who opened a pull request has not signed, the CLA check holds
-it: it converts the pull request to a draft (CodeRabbit and Greptile skip
+The CLA check runs on new and updated pull requests within about 15 minutes,
+and at once when anyone posts the signing line or `recheck`. While the person
+who opened a pull request has not signed, the CLA check holds it: it converts the pull request to a draft (CodeRabbit and Greptile skip
 drafts) and says so in its comment, with the signing step and a prompt for your
 AI coding agent. CI skips its heavy jobs, and the required
-`Tests (backend + frontend)` check reports "CLA not signed yet". The CLA, CLA
-gate, commit identity and secret scan checks still run. Once you sign, on the
+`Tests (backend + frontend)` check reports "CLA not signed yet". The secret
+scan still runs. Once you sign, on the
 pull request or the signing issue, the check marks the pull request ready for
 review (unless you made it a draft yourself) and re-runs the CI it skipped.
-Marking it ready before you sign puts it back to draft. If CI cannot be
+Marking it ready before you sign does not lift the hold: the next CLA check
+drafts it again. If CI cannot be
 restarted yet (a run still in progress), the comment says so; comment
 `recheck` later to retry. Maintainers, bots, and signed openers are never held.
 
