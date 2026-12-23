@@ -151,7 +151,7 @@ if sys.platform == "win32":
     os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 
 # ── Hub kernels off (#4686) ─────────────────────────────────────────────────
-# When the optional `kernels` package is present, Transformers swaps layers
+# Transformers (which now depends on the `kernels` package) swaps layers
 # such as GELU for kernels downloaded from the Hub at load time, built for the
 # load device only (the activation kernel is CUDA-only). The shared TTS model
 # legitimately moves to CPU (offload after generation, a failed restore under
@@ -159,8 +159,14 @@ if sys.platform == "win32":
 # NotImplementedError until a restart. Eager layers run on every device, and
 # this also stops the load from fetching and running kernel binaries from the
 # Hub. Applied after .env and saved settings load so a user value such as
-# "1" wins; must precede any Transformers import.
+# "1" wins (gated below); must precede any Transformers import.
 os.environ.setdefault("USE_HUB_KERNELS", "0")
+
+# huggingface_hub 2 can store Xet files in one cross-repo `blobs/` directory.
+# Cache delete, repair, rollback and disk-usage code reads the per-repo layout,
+# so keep it for users who turn Xet back on. The Hub reads this at import, which
+# the kernel gate below can trigger.
+os.environ.setdefault("HF_HUB_DISABLE_SHARED_BLOBS", "1")
 
 # The other half of that crash class is the read itself: transformers
 # memory-maps CPU checkpoint reads, and the first read through that mapping can
@@ -170,6 +176,12 @@ os.environ.setdefault("USE_HUB_KERNELS", "0")
 from omnivoice.utils.safetensors_windows import install as _install_safetensors_pread  # noqa: E402
 
 _install_safetensors_pread()
+
+# Only with the USE_HUB_KERNELS=1 opt-in: stop Transformers binding Hub kernels
+# to every model it loads; services.hub_kernels binds the TTS model (#4849).
+from services.hub_kernels import install_gate as _gate_hub_kernels  # noqa: E402
+
+_gate_hub_kernels()
 
 # Model loads use huggingface_hub's default endpoint, fixed from HF_ENDPOINT at
 # import. With nothing chosen explicitly, make the remembered automatic pick
@@ -181,6 +193,7 @@ _apply_auto_hf_endpoint()
 # A mirror in HF_ENDPOINT must never receive the Hugging Face token, here or in
 # engine processes that inherit this environment.
 from services.hf_auth import apply_process_token_policy as _apply_hf_token_policy  # noqa: E402
+from services.mlx_batch_broker import BrokerQueueFull  # noqa: E402
 
 _apply_hf_token_policy()
 
@@ -377,6 +390,8 @@ logging.getLogger("huggingface_hub.utils._http").setLevel(logging.ERROR)
 # Silence httpx INFO — every HF Hub API call logs a line; the SSE stream
 # already surfaces download progress to the UI.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+# huggingface_hub 2 logs through httpx2 instead.
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 if _json_logs:
     # Replace every existing handler's formatter with the JSON one.
     for _h in logging.getLogger().handlers:
@@ -416,7 +431,9 @@ import threading
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -1800,6 +1817,8 @@ def _cors_headers_for(request: Request) -> "dict[str, str]":
         return {
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Credentials": "true",
+            # A 500 built outside CORSMiddleware still has to let the page read these.
+            "Access-Control-Expose-Headers": ", ".join([*CORS_EXPOSED_HEADERS, BACKEND_MARKER_HEADER]),
             "Vary": "Origin",
         }
     return {}
@@ -1875,6 +1894,16 @@ async def model_licence_handler(request: Request, exc: ModelLicenceNotAccepted):
     )
 
 
+@app.exception_handler(BrokerQueueFull)
+async def broker_queue_full_handler(request: Request, exc: BrokerQueueFull):
+    """429 + Retry-After when the MLX runner's bounded queue is full, on every
+    route that can reach it (not only /v1/audio/speech)."""
+    headers = dict(_cors_headers_for(request))
+    headers["Retry-After"] = str(int(exc.retry_after))
+    headers["X-OmniVoice-Retryable"] = "true"
+    return JSONResponse(status_code=429, content={"detail": str(exc)}, headers=headers)
+
+
 @app.exception_handler(InvalidMediaFileError)
 async def invalid_media_file_handler(request: Request, exc: InvalidMediaFileError):
     """422 for an upload that is unreadable or not media at all (a playlist or
@@ -1914,6 +1943,17 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 from core.api_activity import track_error_response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def diagnostic_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """FastAPI's own answer, marked when the client must not report it again."""
+    response = await http_exception_handler(request, exc)
+    from core import diagnostic_reports
+
+    # Routes raise HTTPException inside ``except``, with or without ``from``.
+    response.headers.update(diagnostic_reports.handled_headers(exc.__cause__ or exc.__context__))
+    return response
 
 
 @app.exception_handler(Exception)
@@ -2021,6 +2061,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     # VoiceStudio-safe (a type, never user text) and is what tells a
     # RuntimeError from a KeyError. No substring of the message is copied.
     content["error_type"] = type(exc).__name__
+    headers.update(diagnostic_reports.handled_headers(exc))
     return JSONResponse(
         content,
         status_code=500,
@@ -2108,9 +2149,10 @@ class StartupGateMiddleware:
 
 class NetworkAccessMiddleware:
     """When a share PIN is set, require it for non-loopback clients on API
-    routes. Inert when no PIN (default + docker deploys). Loopback (incl.
-    Tailscale-proxied) bypasses unless marked as a remote MCP caller's delegated
-    request; the SPA shell is always served so the
+    routes. Inert when no PIN (default + docker deploys). Loopback
+    bypasses unless marked as a remote MCP caller's delegated request (a client
+    behind Tailscale Serve is not loopback: Uvicorn restores its own address from
+    X-Forwarded-For before this runs, #4928); the SPA shell is always served so the
     PIN gate UI can load.
 
     Pure ASGI (not BaseHTTPMiddleware) so it never buffers the response body.
@@ -2407,7 +2449,8 @@ app.add_middleware(ActivityMiddleware)
 from core.retained_requests import RetainedRequestMiddleware
 # Outside activity (the retained request still counts as work) and inside every
 # auth gate: only accepted requests are kept for a client that reloads.
-app.add_middleware(RetainedRequestMiddleware)
+from api.dependencies import holds_consumer_credential  # noqa: E402
+app.add_middleware(RetainedRequestMiddleware, can_collect=holds_consumer_credential)
 from core.render_trace import RenderTraceMiddleware
 app.add_middleware(RenderTraceMiddleware)
 app.add_middleware(StartupGateMiddleware)
@@ -2524,6 +2567,7 @@ def _probe_health_engine() -> str | None:
     """The id of the active TTS backend."""
     from services.tts_backend import active_backend_id
 
+    # runner-agnostic on purpose: health display; generation routes map it with effective_engine_id().
     return active_backend_id()
 
 

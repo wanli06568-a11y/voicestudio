@@ -124,7 +124,9 @@ A system library the engine needs is missing or too old. The setup screen names 
 
 On Windows the usual one is the Microsoft Visual C++ Redistributable. `OSError: [WinError 1114] A dynamic link library (DLL) initialization routine failed ... torch\lib\c10.dll` while importing `faster_whisper`, `ctranslate2` or `torch` means the installed copy is too old or damaged (VoiceStudio reports its `msvcp140.dll` version when it can read it). Reinstalling the Python packages cannot fix it. Install the latest [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), restart Windows, then press Retry.
 
-`Querying Python at ... python.exe failed with exit status exit code: 0xc0000135` means Windows could not load a DLL the downloaded Python needs. Install the same redistributable first. If it is already installed, choose a runtime folder outside `AppData` (for example `C:\VoiceStudio`) and retry; the Microsoft Store version sees a redirected copy of `AppData`.
+`Querying Python at ... python.exe failed with exit status exit code: 0xc0000135` means Windows could not load a DLL the downloaded Python needs. Install the same redistributable first. If it is already installed, choose a runtime folder outside `AppData` (for example `C:\VoiceStudio`) and retry.
+
+The Microsoft Store version sees a redirected copy of `AppData`, which can cause both that error and `Missing expected target directory for Python minor version link` just before it. Current builds give the setup tool the real folder; update, then press Retry. If it still happens, use a runtime folder outside `AppData`.
 
 ### `UNSUPPORTED_PLATFORM`
 
@@ -241,6 +243,13 @@ the selected one is not on disk.
 Unknown or unverifiable ASR selections are skipped for automatic reference
 transcription. An explicitly selected OpenAI-compatible ASR provider retains its
 opt-in behavior; it does not need local model weights. Default ASR remains local.
+
+On Windows, a TTS model load that fails because another program (usually
+antivirus) is holding a model file is retried twice, and one that runs out of
+memory is retried once after idle models are released. If PyTorch cannot load
+one of its Windows libraries (`TORCH_DLL_LOAD_FAILED`), install the latest
+[Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe),
+update the graphics driver, then restart VoiceStudio.
 
 Streaming and HTTP generation failures can identify these causes. Electron and
 web clients show the recovery guidance in the selected language; API clients
@@ -962,6 +971,23 @@ files land where the app looks.)
 > stranding you on this page — update once the fix is in your channel.
 
 **Linked issue:** [#622](https://github.com/debpalash/VoiceStudio/issues/622)
+
+## A word from the reference clip turns up in the generated speech
+
+OmniVoice reads the reference transcript together with the clip. Words that are in
+the transcript but not in the audio are spoken at the start of a passage, which in
+a long script can be the middle. It usually means the clip was cut after it was
+transcribed, or speech recognition misheard its ending.
+
+1. Open the voice and play the clip. If it ends mid-word, or is longer than 20 seconds
+   (OmniVoice then picks and transcribes a passage itself and ignores your transcript),
+   replace it with one that ends in a short pause, 5 to 12 seconds long. Do this first:
+   choosing a new clip clears the transcript.
+2. Make the **Transcript** say exactly what you hear, including the last word, and save.
+
+## "Backend unreachable: fetch failed" on Convert voice
+
+Builds up to 0.6.2-beta.1 gave up after five minutes on a conversion that was still running. Update, then convert again. A current build that says it **lost the connection to the backend** means the backend stopped or restarted: check **Settings → Logs → Backend**.
 
 ## 14. "Can't reach the local backend" *during* generation / transcription / dubbing
 

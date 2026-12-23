@@ -32,6 +32,7 @@
     "tip": "提示：用下方的“情绪”塑造演绎，并从脚本的“插入”中添加笑声或叹气等反应。"
   },
   "cloneQuality": {
+    "initialisms": "逐字母朗读常用缩写",
     "title": "音频质量",
     "size": "每分钟约 {{size}} MB，因引擎而异。",
     "hint16": "适合收听和分享。",
@@ -584,6 +585,7 @@
     "working": "处理中…"
   },
   "clone": {
+    "blend_voices": "混合声音",
     "text_label": "文本",
     "paste": "粘贴",
     "paste_failed": "剪贴板访问被阻止。请使用键盘直接粘贴到文本框中。",
@@ -1412,6 +1414,14 @@
     "device_family_xpu": "Intel GPU (XPU)",
     "compute_device_env_pinned": "已被环境变量 OMNIVOICE_DEVICE 固定",
     "perf_title": "性能",
+    "omnivoice_runner_title": "OmniVoice 运行器",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX：在 Apple Silicon 上更快，可同时处理多个请求。",
+    "omnivoice_runner_load_failed": "无法读取 OmniVoice 运行器设置。",
+    "omnivoice_runner_save_failed": "无法保存 OmniVoice 运行器。",
+    "omnivoice_runner_fallback_not_installed": "未安装 MLX 模型：正在使用 PyTorch。设置 → 模型：OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX 加载失败：正在使用 PyTorch。再次选择 MLX 即可重试。",
     "generate_timeout_cpu_note": "当生成运行在 CPU 上时使用。一旦在此处保存，该值将始终控制 CPU 生成——与上面的加速预算无关。",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "关闭 torch.compile",
@@ -1773,9 +1783,12 @@
     "tts_instruct": "语音指令：",
     "changer": "变声器",
     "cleanup": "音频清理",
+    "remove_mains_hum": "去除电源嗡声（50/60 Hz）",
     "cleanup_desc": "降低背景噪声，平衡人声音量。",
     "converter": "音频转换器",
     "separate": "人声分离",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "人声、鼓、贝斯和其他乐器",
     "separate_desc": "将人声和伴奏分离为两个 WAV 文件。",
     "split": "分离",
     "compare_desc": "试听两种声音朗读同一段文字。",
@@ -1862,6 +1875,13 @@
     "not_found_body": "此地址与 VoiceStudio 中的任何页面都不匹配。"
   },
   "stories": {
+    "probeFailed": "FFprobe 不可用。请在音频工具中下载或修复后重试。",
+    "soundtrack": "配乐音轨",
+    "backgroundMusic": "背景音乐",
+    "suggestEffects": "推荐音效",
+    "noSoundCues": "未找到声音线索。",
+    "addEffect": "添加音效",
+    "cueTime": "时间（秒）",
     "title": "故事编辑器",
     "subtitle": "多轨有声书，为每个角色分配语音",
     "cast": "配音",
@@ -2032,6 +2052,10 @@
     "nextLine": "下一行 (↓)"
   },
   "audiobook": {
+    "check_narration": "核对旁白",
+    "retry_mismatch": "对不匹配的行重新生成一次",
+    "retaken": "已重新生成",
+    "skipped": "已跳过",
     "cast_hint": "将脚本中的每个 [voice:NAME] 映射到一个声音。",
     "cast_empty": "在脚本中添加 [voice:NAME] 标记即可分配多个声音。",
     "cast_uses_default": "使用默认声音",
@@ -2899,6 +2923,17 @@
     "match_duration": "匹配源时长",
     "match_duration_hint": "对结果做时间伸缩(保持音高),使其接近源音频的时长。",
     "keep_delivery": "保留我的演绎",
+    "output_device": "输出设备",
+    "keep_mic_when_hidden": "窗口隐藏时保持麦克风开启（用于虚拟音频线）",
+    "virtual_mic_hint": "通话时，在此选择已安装的虚拟音频线输入，并在另一应用中选择其输出。语音会有延迟，部分短句可能被跳过。",
+    "output_routing_unavailable": "所选音频设备不可用。",
+    "singing": "歌声转换 (RVC)",
+    "singing_timeout": "歌声转换超时。请稍等后重试，或使用较短的录音。",
+    "singing_setup_error": "请检查 RVC 安装情况、模型文件和环境设置。",
+    "singing_invalid_recording": "请选择可读取且有清晰歌声的音频录音。",
+    "singing_recording_too_long": "请将歌声录音分成最长 10 分钟的片段进行转换。",
+    "singing_hint": "使用分离后的人声。转换为 OMNIVOICE_RVC_MODEL 中训练好的声音。",
+    "mic_preview_hint": "请使用耳机。声音会有短暂延迟。",
     "keep_delivery_hint": "只改变音色。你的节奏、停顿和语调保持录音原样。关闭时：先转写片段，再重新朗读。",
     "keep_delivery_engine_required": "“保留我的演绎”需要 CosyVoice 3。",
     "keep_delivery_no_voices": "没有带录音的声音可供转换。请从录音克隆一个声音，或关闭“保留我的演绎”。",
@@ -3250,6 +3285,7 @@
     "no_audio_track": "此文件没有音轨，因此没有可转录、配音或克隆的语音。请选择包含声音的视频或音频文件。",
     "source_language_required": "语音识别未报告此视频所用的语言，因此无法在此翻译。请在配音中打开该视频并选择其源语言，或选择能检测语言的语音识别模型。",
     "transcription_media_tool": "转录需要 ffmpeg，但 VoiceStudio 无法找到或运行它。请打开设置 → 音频工具并使用下载/修复，或安装 ffmpeg（macOS：brew install ffmpeg；Windows：winget install Gyan.FFmpeg；Linux：你的包管理器），然后重启 VoiceStudio。你也可以将 FFMPEG_PATH 指向 ffmpeg 可执行文件。",
+    "backend_connection_lost": "与 VoiceStudio 后端的连接已断开：后端已停止、已重启或尚未运行。请查看 Settings → Logs → Backend，然后重试。",
     "transcription_pipe_lost": "转录期间后端丢失了通往应用的输出管道（broken pipe）。请重启 VoiceStudio 后重试。",
     "reference_transcript_required": "此声音的参考音频没有文字稿，而该引擎克隆声音需要它。请将文字稿添加到声音配置文件，或安装语音转文字模型以自动转写。",
     "gpu_oom": "GPU 显存不足。请关闭其他占用 GPU 的应用或卸载模型后重试。你也可以在 设置 → 性能与设备 中选择 CPU，或选择更小的 TTS 引擎。",
@@ -3783,6 +3819,7 @@
     "unknown": "无法检测硬件",
     "priority": "优先保障语音质量，其他工具共享剩余内存。",
     "specs": "{{ram}} GB 内存 · {{cores}} 个 CPU 线程",
+    "ram": "{{ram}} GB 内存",
     "vram": "{{memory}} GB 显存",
     "estimate": "此为预估，已为系统预留空间。仅使用已安装且支持当前语言的模型，使用时加载。",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "原始"
   },
   "music": {
+    "extend": "延长曲目",
+    "remix": "混编曲目",
+    "added_duration": "新增时长：{{seconds}} 秒",
     "strip": "移除歌词和所有歌曲元数据",
     "singer": "歌手",
     "personality": "性格",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "竖向画面",
     "layout_script": "剧本优先",
     "layout_picture": "画面优先"
+  },
+  "dubTracks": {
+    "original": "原声",
+    "dubbed": "配音",
+    "background": "背景音",
+    "solo": "独奏",
+    "no_voice": "人声未分离",
+    "no_dub": "尚未生成",
+    "no_background": "没有分离的背景音",
+    "other_timing": "时间轴不同",
+    "preview_plays": "正在播放预览：有音轨不可用。",
+    "listen_only": "仅试听，导出内容不变。"
   }
 }

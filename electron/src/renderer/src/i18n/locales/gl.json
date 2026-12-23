@@ -32,6 +32,7 @@
     "tip": "Consello: dálle forma á interpretación con Emoción, abaixo, e engade reaccións como risos ou suspiros desde Inserir no guión."
   },
   "cloneQuality": {
+    "initialisms": "Deletrear as siglas habituais",
     "title": "Calidade de audio",
     "size": "Aproximadamente {{size}} MB por minuto; varía segundo o motor.",
     "hint16": "Bo para escoitar e compartir.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Non se puido executar a autoproba. Comproba que VoiceStudio segue en marcha e téntao de novo."
   },
   "clone": {
+    "blend_voices": "Mesturar voces",
     "title": "Clonación de voz",
     "text_label": "Guión",
     "paste": "Pegar",
@@ -728,6 +730,7 @@
     "no_audio_track": "Este ficheiro non ten pista de audio, polo que non hai voz para transcribir, duplicar ou clonar. Escolla un ficheiro de vídeo ou audio que conteña son.",
     "source_language_required": "O recoñecemento de voz non informou en que idioma se fala este vídeo, polo que non se pode traducir aquí. Abre o vídeo en Dobraxe e escolle o seu idioma de orixe ou escolle un modelo de recoñecemento de voz que detecte o idioma.",
     "transcription_media_tool": "A transcrición precisa ffmpeg, que VoiceStudio non puido atopar nin executar. Abra Configuración → Ferramentas de audio e use Descargar/Reparar ou instale ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: o seu xestor de paquetes) e reinicie VoiceStudio. Tamén pode apuntar FFMPEG_PATH a un binario ffmpeg.",
+    "backend_connection_lost": "Perdeuse a conexión co servidor de VoiceStudio: detívose, reiniciouse ou aínda non está en execución. Revise Settings → Logs → Backend e ténteo de novo.",
     "transcription_pipe_lost": "O backend perdeu o seu tubo de saída para a aplicación durante a transcrición (tubo roto). Reinicia VoiceStudio e téntao de novo.",
     "reference_transcript_required": "O clip de referencia desta voz non ten transcrición, que este motor precisa para clonala. Engade a transcrición ao perfil de voz ou instala un modelo de voz a texto para transcribila automaticamente.",
     "gpu_oom": "A GPU quedou sen memoria. Pecha outras aplicacións con GPU pesada ou descarga modelos e, a continuación, téntao de novo. Tamén podes escoller CPU en Configuración → Rendemento e dispositivo ou seleccionar un motor TTS máis pequeno.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Dispositivo de procesamento",
     "compute_device_env_pinned": "Fixado pola variable de ambiente OmniVoice_DEVICE",
     "perf_title": "Rendemento",
+    "omnivoice_runner_title": "Motor de OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: máis rápido en Apple Silicon, atende varias solicitudes á vez.",
+    "omnivoice_runner_load_failed": "Non se puido ler o axuste do motor de OmniVoice.",
+    "omnivoice_runner_save_failed": "Non se puido gardar o motor de OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "Modelo MLX non instalado: úsase PyTorch. Configuración → Modelos: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "Non se puido cargar MLX: úsase PyTorch. Escolle MLX de novo para tentalo outra vez.",
     "generate_timeout_cpu_note": "Úsase cando a xeración se executa na CPU. Unha vez gardado aquí, isto sempre rexe a xeración da familia de CPU, independentemente do orzamento acelerado anterior.",
     "device_family_rocm": "GPU AMD (ROCm)",
     "perf_torch_compile": "Desactivar torch.compile",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Pega a liña traducida para comprobar a súa franxa horaria.",
     "changer": "Cambio de voz",
     "cleanup": "Limpeza de son",
+    "remove_mains_hum": "Eliminar o zunido da rede eléctrica (50/60 Hz)",
     "cleanup_desc": "Reduce o ruído e nivela a voz.",
     "converter": "Conversor de son",
     "separate": "Separador de voces",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Voces, batería, baixo e outros instrumentos",
     "separate_desc": "Separa voz e música en dous ficheiros WAV.",
     "split": "Separar",
     "compare_desc": "Escoita dúas voces ler o mesmo texto.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Bloquear a identidade da voz"
   },
   "stories": {
+    "probeFailed": "FFprobe non está dispoñible. Descárgueo ou repare en Ferramentas de audio e, a continuación, ténteo de novo.",
+    "soundtrack": "Banda sonora",
+    "backgroundMusic": "Música de fondo",
+    "suggestEffects": "Suxerir efectos sonoros",
+    "noSoundCues": "Non se atoparon indicios sonoros.",
+    "addEffect": "Engadir efecto",
+    "cueTime": "Tempo (s)",
     "title": "Editor de historias",
     "subtitle": "Audiolibro de varias pistas con voces por personaxe",
     "cast": "Cast",
@@ -2233,6 +2254,10 @@
     "nextLine": "Liña seguinte (↓)"
   },
   "audiobook": {
+    "check_narration": "Comprobar a narración",
+    "retry_mismatch": "Volver gravar unha vez as liñas distintas",
+    "retaken": "Gravadas de novo",
+    "skipped": "Omitidas",
     "cast": "Cast",
     "cast_hint": "Asigna cada [voice:NAME] do teu guión a unha voz.",
     "cast_empty": "Engade etiquetas [voice:NAME] ao teu guión para emitir varias voces.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Coincide a duración da fonte",
     "match_duration_hint": "Estira o tempo a toma convertida (conserva o ton) para aterrar preto da lonxitude do clip de orixe.",
     "keep_delivery": "Manter a miña interpretación",
+    "output_device": "Dispositivo de saída",
+    "keep_mic_when_hidden": "Manter o micrófono activo cando se oculta a xanela (para o cable virtual)",
+    "virtual_mic_hint": "Para chamadas, escolle aquí a entrada dun cable virtual instalado e a súa saída na outra aplicación. A fala leva atraso e poden omitirse frases.",
+    "output_routing_unavailable": "O dispositivo de audio seleccionado non está dispoñible.",
+    "singing": "Conversión de voz cantada (RVC)",
+    "singing_timeout": "Esgotouse o tempo para converter a voz cantada. Agarda antes de intentalo de novo ou proba cunha gravación máis curta.",
+    "singing_setup_error": "Comproba a instalación de RVC, os ficheiros do modelo e a configuración do contorno.",
+    "singing_invalid_recording": "Escolle unha gravación de audio lexible con canto audible.",
+    "singing_recording_too_long": "Converte as gravacións de canto en partes de ata 10 minutos.",
+    "singing_hint": "Usa voces illadas. Converte á voz adestrada en OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Usa auriculares. O son ten un pequeno atraso.",
     "keep_delivery_hint": "Só cambia a voz. O teu ritmo, as pausas e a entoación quedan como se gravaron. Desactivado: o clip transcríbese e vólvese locutar.",
     "keep_delivery_engine_required": "«Manter a miña interpretación» precisa de CosyVoice 3.",
     "keep_delivery_no_voices": "Ningunha voz ten unha gravación á que converter. Clona unha voz a partir dunha gravación ou desactiva Manter a miña interpretación.",
@@ -3787,6 +3823,7 @@
     "unknown": "A comprobación de hardware non está dispoñible",
     "priority": "Primeiro a calidade da voz. Outras ferramentas comparten a memoria restante.",
     "specs": "{{ram}} GB de RAM · {{cores}} fíos da CPU",
+    "ram": "{{ram}} GB de RAM",
     "vram": "{{memory}} GB de VRAM",
     "estimate": "Axuste estimado, con espazo para o sistema. Utiliza modelos instalados e compatibles co idioma; cargas ao uso.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Orixinal"
   },
   "music": {
+    "extend": "Alongar pista",
+    "remix": "Remesturar pista",
+    "added_duration": "Duración engadida: {{seconds}} s",
     "strip": "Eliminar a letra e todos os metadatos da canción",
     "singer": "Cantante",
     "personality": "Personalidade",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Imaxe vertical",
     "layout_script": "Guión primeiro",
     "layout_picture": "Imaxe primeiro"
+  },
+  "dubTracks": {
+    "original": "Voz orixinal",
+    "dubbed": "Voz dobrada",
+    "background": "Fondo",
+    "solo": "Solo",
+    "no_voice": "Voz sen separar",
+    "no_dub": "Aínda sen xerar",
+    "no_background": "Sen fondo separado",
+    "other_timing": "Sincronización distinta",
+    "preview_plays": "Soa a vista previa: falta unha pista.",
+    "listen_only": "Só para escoitar. A exportación non cambia."
   }
 }

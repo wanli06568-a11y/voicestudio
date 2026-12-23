@@ -8,6 +8,8 @@ import { patchCloneSettings } from './clone-settings';
 
 export interface ReferenceState {
   pending?: boolean;
+  removeHum?: boolean;
+  variants?: Record<'original' | 'cleaned', { file: File; durationSeconds: number | null }>;
   file: File | null;
   durationSeconds: number | null;
   objectUrl: string | null;
@@ -55,6 +57,7 @@ export function selectCloneProfile(
   clearReference();
   patchCloneSettings({
     selectedProfileId: profile.id,
+    blendProfileId: '',
     refText: profile.ref_text ?? '',
     instruct: profile.instruct ?? '',
   });
@@ -91,10 +94,60 @@ export async function setReferenceFile(file: File | null): Promise<SetReferenceR
     // it. Output language belongs to the script and must survive voice changes.
     patchCloneSettings({
       selectedProfileId: null,
+      blendProfileId: '',
       refText: '',
       instruct: '',
     });
     replaceState({ file, durationSeconds, objectUrl: createObjectUrl(file) });
   }
   return { ok: true, durationSeconds, tooLong };
+}
+
+export function selectReferenceVariant(choice: 'original' | 'cleaned'): void {
+  const { variants, file, pending, removeHum } = referenceStore.state;
+  if (!variants || pending || variants[choice].file === file) return;
+  const next = variants[choice];
+  replaceState({ ...next, variants, removeHum, objectUrl: createObjectUrl(next.file) });
+}
+
+/** A different cleanup configuration must be rendered from the original recording. */
+export function setReferenceRemoveHum(removeHum: boolean): void {
+  const state = referenceStore.state;
+  if (!state.file || state.pending || !!state.removeHum === removeHum) return;
+  if (state.variants) {
+    const original = state.variants.original;
+    replaceState({ ...original, removeHum, objectUrl: createObjectUrl(original.file) });
+  } else {
+    referenceStore.setState((current) => ({ ...current, removeHum }));
+  }
+}
+
+export async function cleanReference(
+  load: (file: File, removeHum: boolean) => Promise<Blob>,
+  signal: AbortSignal,
+) {
+  const { file, durationSeconds, pending, variants, removeHum = false } = referenceStore.state;
+  if (!file || pending || variants) return;
+  const pick = ++latestPick;
+  referenceStore.setState((state) => ({ ...state, pending: true }));
+  try {
+    const blob = await load(file, removeHum);
+    if (signal.aborted || pick !== latestPick) return;
+    const wav = new File([blob], file.name.replace(/\.[^.]+$/, '') + '-cleanup.wav', {
+      type: 'audio/wav',
+    });
+    const duration = await probeAudioDuration(wav, REF_HARD_MAX_SECONDS);
+    if (signal.aborted || pick !== latestPick) return;
+    if (!wav.size || !duration || duration > REF_HARD_MAX_SECONDS) throw new Error('Invalid WAV');
+    const cleaned = { file: wav, durationSeconds: duration };
+    replaceState({
+      ...cleaned,
+      removeHum,
+      variants: { original: { file, durationSeconds }, cleaned },
+      objectUrl: createObjectUrl(wav),
+    });
+  } finally {
+    if (pick === latestPick && referenceStore.state.pending)
+      referenceStore.setState(({ pending: _pending, ...state }) => state);
+  }
 }

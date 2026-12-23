@@ -32,6 +32,7 @@
     "tip": "ヒント：下の「感情」で話し方を調整し、スクリプトの「挿入」から笑い声やため息などのリアクションを追加できます。"
   },
   "cloneQuality": {
+    "initialisms": "一般的な略語を一文字ずつ読む",
     "title": "音声品質",
     "size": "1分あたり約{{size}} MB。エンジンによって異なります。",
     "hint16": "再生や共有に適しています。",
@@ -570,6 +571,7 @@
     "working": "処理中…"
   },
   "clone": {
+    "blend_voices": "声をブレンド",
     "text_label": "テキスト",
     "paste": "貼り付け",
     "paste_failed": "クリップボードへのアクセスが拒否されました。キーボードでテキスト欄に直接貼り付けてください。",
@@ -1342,6 +1344,14 @@
     "compute_device_title": "計算デバイス",
     "compute_device_env_pinned": "環境変数 OMNIVOICE_DEVICE により固定されています",
     "perf_title": "パフォーマンス",
+    "omnivoice_runner_title": "OmniVoice ランナー",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: Apple Silicon で高速、複数のリクエストを同時に処理します。",
+    "omnivoice_runner_load_failed": "OmniVoice ランナーの設定を読み込めませんでした。",
+    "omnivoice_runner_save_failed": "OmniVoice ランナーを保存できませんでした。",
+    "omnivoice_runner_fallback_not_installed": "MLXモデルが未インストールのため、PyTorchを使用します。設定 → モデル：OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLXを読み込めなかったため、PyTorchを使用します。再試行するにはMLXをもう一度選択してください。",
     "generate_timeout_cpu_note": "生成が CPU 上で実行される場合に使用されます。ここで保存すると、この値は上のアクセラレーテッド予算とは関係なく、常に CPU での生成を管理します。",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Eager モードを使う",
@@ -1773,9 +1783,12 @@
     "placeholder_rate_fit": "翻訳した行を貼り付けて、時間枠と比べます。",
     "changer": "ボイスチェンジャー",
     "cleanup": "音声のクリーンアップ",
+    "remove_mains_hum": "電源ハムノイズを除去（50/60 Hz）",
     "cleanup_desc": "雑音を抑え、声の音量を均一にします。",
     "converter": "音声形式の変換",
     "separate": "ボーカル分離",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "ボーカル、ドラム、ベース、その他の楽器",
     "separate_desc": "歌声と伴奏を2つのWAVファイルに分けます。",
     "split": "分離",
     "compare_desc": "同じ文章を2つの声で聴き比べます。",
@@ -1862,6 +1875,13 @@
     "not_found_body": "このアドレスに一致する VoiceStudio のページはありません。"
   },
   "stories": {
+    "probeFailed": "FFprobe が使えません。オーディオツールでダウンロードまたは修復してから再試行してください。",
+    "soundtrack": "サウンドトラック",
+    "backgroundMusic": "背景音楽",
+    "suggestEffects": "効果音を提案",
+    "noSoundCues": "効果音の手がかりが見つかりません。",
+    "addEffect": "効果音を追加",
+    "cueTime": "時間（秒）",
     "title": "ストーリーエディター",
     "subtitle": "キャラクターごとの音声を備えたマルチトラックオーディオブック",
     "cast": "キャスト",
@@ -2032,6 +2052,10 @@
     "nextLine": "次の行 (↓)"
   },
   "audiobook": {
+    "check_narration": "ナレーションを確認",
+    "retry_mismatch": "一致しない行を一度だけ再生成",
+    "retaken": "再生成済み",
+    "skipped": "スキップ",
     "cast": "キャスト",
     "cast_hint": "スクリプト内の各 [voice:NAME] に声を割り当てます。",
     "cast_empty": "複数の声を割り当てるには、スクリプトに [voice:NAME] タグを追加します。",
@@ -2903,6 +2927,17 @@
     "match_duration": "元の長さに合わせる",
     "match_duration_hint": "結果をタイムストレッチ(ピッチ維持)して、ソースクリップの長さに近づけます。",
     "keep_delivery": "自分の話し方を保つ",
+    "output_device": "出力デバイス",
+    "keep_mic_when_hidden": "ウィンドウを非表示にしてもマイクを有効にする（仮想ケーブル用）",
+    "virtual_mic_hint": "通話では、インストール済みの仮想ケーブルの入力をここで、出力を通話アプリのマイクとして選択します。音声には遅延があり、フレーズが飛ぶことがあります。",
+    "output_routing_unavailable": "選択した音声デバイスを使用できません。",
+    "singing": "歌声変換（RVC）",
+    "singing_timeout": "歌声変換がタイムアウトしました。少し待って再試行するか、短い録音をお試しください。",
+    "singing_setup_error": "RVC のインストール、モデルファイル、環境設定を確認してください。",
+    "singing_invalid_recording": "歌声が聞こえる読み込み可能な音声録音を選んでください。",
+    "singing_recording_too_long": "歌声の録音は10分以内の区間に分けて変換してください。",
+    "singing_hint": "分離したボーカルを使用します。OMNIVOICE_RVC_MODEL の学習済み音声に変換します。",
+    "mic_preview_hint": "ヘッドホンを使用してください。少し遅れて声が聞こえます。",
     "keep_delivery_hint": "声だけを変えます。タイミング、間、抑揚は録音のまま残ります。オフ：クリップを文字起こしして読み直します。",
     "keep_delivery_engine_required": "「自分の話し方を保つ」には CosyVoice 3 が必要です。",
     "keep_delivery_no_voices": "変換先の録音を持つボイスがありません。録音からボイスをクローンするか、「自分の話し方を保つ」をオフにしてください。",
@@ -3254,6 +3289,7 @@
     "no_audio_track": "このファイルには音声トラックがないため、文字起こし・吹き替え・クローンする音声がありません。音声を含む動画または音声ファイルを選んでください。",
     "source_language_required": "音声認識がこの動画の話し言葉を報告しなかったため、ここでは翻訳できません。吹き替えで動画を開いて元の言語を選ぶか、言語を検出できる音声認識モデルを選んでください。",
     "transcription_media_tool": "文字起こしには ffmpeg が必要ですが、VoiceStudio は見つけられないか実行できませんでした。設定 → オーディオツールを開いてダウンロード/修復を使うか、ffmpeg をインストール（macOS: brew install ffmpeg、Windows: winget install Gyan.FFmpeg、Linux: お使いのパッケージマネージャー）して VoiceStudio を再起動してください。FFMPEG_PATH を ffmpeg のファイルに向けることもできます。",
+    "backend_connection_lost": "VoiceStudio のバックエンドとの接続が切れました。停止または再起動したか、まだ起動していません。Settings → Logs → Backend を確認してから、もう一度お試しください。",
     "transcription_pipe_lost": "文字起こし中にバックエンドがアプリへの出力パイプを失いました（broken pipe）。VoiceStudio を再起動してもう一度お試しください。",
     "reference_transcript_required": "この音声のリファレンスクリップには文字起こしがなく、このエンジンがクローンするために必要です。ボイスプロファイルに文字起こしを追加するか、自動で文字起こしできるよう音声認識モデルをインストールしてください。",
     "gpu_oom": "GPU のメモリが不足しました。GPU を多く使う他のアプリを閉じるかモデルをアンロードしてから、もう一度お試しください。設定 → パフォーマンスとデバイスで CPU を選ぶか、より小さな TTS エンジンを選ぶこともできます。",
@@ -3787,6 +3823,7 @@
     "unknown": "ハードウェアを確認できません",
     "priority": "音声品質を優先。ほかのツールは残りのメモリを共有します。",
     "specs": "RAM {{ram}} GB · CPU {{cores}} スレッド",
+    "ram": "RAM {{ram}} GB",
     "vram": "VRAM {{memory}} GB",
     "estimate": "システム用の余裕を含む推定です。言語に対応するインストール済みモデルを使用時に読み込みます。",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "元のまま"
   },
   "music": {
+    "extend": "曲を延長",
+    "remix": "曲をリミックス",
+    "added_duration": "追加時間: {{seconds}} 秒",
     "strip": "歌詞と曲のすべてのメタデータを削除",
     "singer": "歌手",
     "personality": "性格",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "縦長の映像",
     "layout_script": "台本を優先",
     "layout_picture": "映像を優先"
+  },
+  "dubTracks": {
+    "original": "元の音声",
+    "dubbed": "吹き替え音声",
+    "background": "背景音",
+    "solo": "ソロ",
+    "no_voice": "音声は未分離",
+    "no_dub": "未生成",
+    "no_background": "分離した背景音なし",
+    "other_timing": "タイミングが異なります",
+    "preview_plays": "プレビューを再生中：使えないトラックがあります。",
+    "listen_only": "試聴のみ。書き出しは変わりません。"
   }
 }

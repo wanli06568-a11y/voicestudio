@@ -32,6 +32,7 @@
     "tip": "İpucu: aşağıdaki Duygu ile seslendirmeyi şekillendirin, betikteki Ekle menüsünden gülme veya iç çekme gibi tepkiler ekleyin."
   },
   "cloneQuality": {
+    "initialisms": "Yaygın kısaltmaları harf harf oku",
     "title": "Ses kalitesi",
     "size": "Dakikada yaklaşık {{size}} MB; motora göre değişir.",
     "hint16": "Dinlemek ve paylaşmak için uygun.",
@@ -570,6 +571,7 @@
     "working": "İşleniyor…"
   },
   "clone": {
+    "blend_voices": "Sesleri harmanla",
     "text_label": "Metin",
     "paste": "Yapıştır",
     "paste_failed": "Pano erişimi engellendi. Klavyeyi kullanarak doğrudan metin alanına yapıştırın.",
@@ -1342,6 +1344,14 @@
     "compute_device_title": "Hesaplama aygıtı",
     "compute_device_env_pinned": "OMNIVOICE_DEVICE ortam değişkeniyle sabitlendi",
     "perf_title": "Performans",
+    "omnivoice_runner_title": "OmniVoice çalıştırıcısı",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: Apple Silicon'da daha hızlı, birden fazla isteği aynı anda işler.",
+    "omnivoice_runner_load_failed": "OmniVoice çalıştırıcı ayarı okunamadı.",
+    "omnivoice_runner_save_failed": "OmniVoice çalıştırıcısı kaydedilemedi.",
+    "omnivoice_runner_fallback_not_installed": "MLX modeli yüklü değil: PyTorch kullanılıyor. Ayarlar → Modeller: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX yüklenemedi: PyTorch kullanılıyor. Yeniden denemek için MLX’i tekrar seçin.",
     "generate_timeout_cpu_note": "Üretim CPU üzerinde çalıştığında kullanılır. Burada kaydedildikten sonra bu değer, yukarıdaki hızlandırılmış bütçeden bağımsız olarak her zaman CPU üretimini yönetir.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Eager modunu kullan",
@@ -1773,9 +1783,12 @@
     "placeholder_rate_fit": "Süre aralığıyla karşılaştırmak için çevrilmiş satırı yapıştırın.",
     "changer": "Ses değiştirici",
     "cleanup": "Ses temizleme",
+    "remove_mains_hum": "Şebeke uğultusunu gider (50/60 Hz)",
     "cleanup_desc": "Gürültüyü azaltın ve konuşma seviyesini dengeleyin.",
     "converter": "Ses dönüştürücü",
     "separate": "Vokal ayırıcı",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Vokal, davul, bas ve diğer enstrümanlar",
     "separate_desc": "Vokali ve müziği iki WAV dosyasına ayırın.",
     "split": "Ayır",
     "compare_desc": "Aynı metni iki farklı sesten dinleyin.",
@@ -1862,6 +1875,13 @@
     "not_found_body": "Bu adres VoiceStudio'daki hiçbir sayfayla eşleşmiyor."
   },
   "stories": {
+    "probeFailed": "FFprobe kullanılamıyor. Ses araçları bölümünden indirin veya onarın, sonra yeniden deneyin.",
+    "soundtrack": "Ses kuşağı",
+    "backgroundMusic": "Arka plan müziği",
+    "suggestEffects": "Ses efektleri öner",
+    "noSoundCues": "Ses ipucu bulunamadı.",
+    "addEffect": "Efekt ekle",
+    "cueTime": "Zaman (sn)",
     "title": "Hikaye Düzenleyici",
     "subtitle": "Karakter başına seslerle çok kanallı sesli kitap",
     "cast": "Oyuncular",
@@ -2032,6 +2052,10 @@
     "nextLine": "Sonraki satır (↓)"
   },
   "audiobook": {
+    "check_narration": "Anlatımı kontrol et",
+    "retry_mismatch": "Eşleşmeyen satırları bir kez yeniden kaydet",
+    "retaken": "Yeniden kaydedilen",
+    "skipped": "Atlanan",
     "cast": "Kadro",
     "cast_hint": "Senaryonuzdaki her [voice:NAME] için bir ses atayın.",
     "cast_empty": "Birden çok ses atamak için senaryonuza [voice:NAME] etiketleri ekleyin.",
@@ -2903,6 +2927,17 @@
     "match_duration": "Kaynak süresine eşitle",
     "match_duration_hint": "Sonucu zamanda esnetir (perde korunur) ve kaynak klibin uzunluğuna yaklaştırır.",
     "keep_delivery": "Anlatımımı koru",
+    "output_device": "Çıkış aygıtı",
+    "keep_mic_when_hidden": "Pencere gizlendiğinde mikrofonu açık tut (sanal kablo için)",
+    "virtual_mic_hint": "Aramalar için burada kurulu sanal kablonun girişini, diğer uygulamada çıkışını seçin. Konuşma gecikir ve bazı ifadeler atlanabilir.",
+    "output_routing_unavailable": "Seçilen ses aygıtı kullanılamıyor.",
+    "singing": "Şarkı sesi dönüştürme (RVC)",
+    "singing_timeout": "Şarkı sesi dönüştürme zaman aşımına uğradı. Yeniden denemeden önce bekleyin veya daha kısa bir kayıt kullanın.",
+    "singing_setup_error": "RVC kurulumunu, model dosyalarını ve ortam ayarlarını kontrol edin.",
+    "singing_invalid_recording": "Şarkı söyleyen sesin duyulduğu okunabilir bir ses kaydı seçin.",
+    "singing_recording_too_long": "Şarkı kayıtlarını en fazla 10 dakikalık bölümler hâlinde dönüştürün.",
+    "singing_hint": "Ayrıştırılmış vokal kullanın. OMNIVOICE_RVC_MODEL içindeki eğitilmiş sese dönüştürür.",
+    "mic_preview_hint": "Kulaklık kullanın. Ses biraz gecikmeli gelir.",
     "keep_delivery_hint": "Yalnızca ses değişir. Zamanlamanız, duraklamalarınız ve tonlamanız kaydedildiği gibi kalır. Kapalı: klip yazıya dökülür ve yeniden seslendirilir.",
     "keep_delivery_engine_required": "Anlatımımı koru için CosyVoice 3 gerekir.",
     "keep_delivery_no_voices": "Dönüştürülecek kaydı olan bir ses yok. Bir kayıttan ses klonlayın veya Anlatımımı koru seçeneğini kapatın.",
@@ -3254,6 +3289,7 @@
     "no_audio_track": "Bu dosyada ses parçası yok, bu yüzden yazıya dökülecek, dublajlanacak veya klonlanacak konuşma yok. Ses içeren bir video veya ses dosyası seçin.",
     "source_language_required": "Konuşma tanıma bu videoda hangi dilin konuşulduğunu bildirmedi, bu yüzden burada çevrilemiyor. Videoyu Seslendirme'de açıp kaynak dilini seçin veya dili algılayan bir konuşma tanıma modeli seçin.",
     "transcription_media_tool": "Yazıya dökme için ffmpeg gerekir, ancak VoiceStudio onu bulamadı veya çalıştıramadı. Ayarlar → Ses araçları bölümünü açıp İndir/Onar'ı kullanın ya da ffmpeg'i kurun (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: paket yöneticiniz) ve VoiceStudio'yu yeniden başlatın. FFMPEG_PATH değişkenini bir ffmpeg dosyasına da yönlendirebilirsiniz.",
+    "backend_connection_lost": "VoiceStudio arka ucuyla bağlantı koptu: durdu, yeniden başladı veya henüz çalışmıyor. Settings → Logs → Backend bölümüne bakıp yeniden deneyin.",
     "transcription_pipe_lost": "Arka uç, yazıya dökme sırasında uygulamaya giden çıkış kanalını kaybetti (broken pipe). VoiceStudio'yu yeniden başlatıp tekrar deneyin.",
     "reference_transcript_required": "Bu sesin referans klibinin, bu motorun klonlamak için ihtiyaç duyduğu bir transkripsiyonu yok. Transkripsiyonu ses profiline ekleyin veya otomatik olarak yazıya dökülmesi için bir konuşma tanıma modeli yükleyin.",
     "gpu_oom": "GPU belleği tükendi. GPU'yu çok kullanan diğer uygulamaları kapatın veya modelleri boşaltın, sonra tekrar deneyin. Ayarlar → Performans ve Aygıt bölümünden CPU'yu seçebilir veya daha küçük bir TTS motoru seçebilirsiniz.",
@@ -3787,6 +3823,7 @@
     "unknown": "Donanım denetimi kullanılamıyor",
     "priority": "Önce ses kalitesi. Diğer araçlar kalan belleği paylaşır.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU iş parçacığı",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Sistem için pay ayrılmış tahmin. Dili destekleyen yüklü modeller kullanılır; gerektiğinde yüklenir.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Orijinal"
   },
   "music": {
+    "extend": "Parçayı uzat",
+    "remix": "Parçayı yeniden miksle",
+    "added_duration": "Eklenen süre: {{seconds}} sn",
     "strip": "Şarkı sözlerini ve tüm şarkı üst verilerini kaldır",
     "singer": "Şarkıcı",
     "personality": "Kişilik",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Dikey görüntü",
     "layout_script": "Önce metin",
     "layout_picture": "Önce görüntü"
+  },
+  "dubTracks": {
+    "original": "Orijinal ses",
+    "dubbed": "Dublaj sesi",
+    "background": "Arka plan",
+    "solo": "Solo",
+    "no_voice": "Ses ayrılmadı",
+    "no_dub": "Henüz oluşturulmadı",
+    "no_background": "Ayrılmış arka plan yok",
+    "other_timing": "Farklı zamanlama",
+    "preview_plays": "Önizleme çalıyor: bir iz kullanılamıyor.",
+    "listen_only": "Yalnızca dinleme. Dışa aktarım değişmez."
   }
 }

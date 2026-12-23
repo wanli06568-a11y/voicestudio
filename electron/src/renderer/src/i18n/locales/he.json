@@ -32,6 +32,7 @@
     "tip": "טיפ: עיצוב המשלוח עם רגשות מתחת, והוספת תגובות כמו צחוק או נשימה מההוספה בתסריט."
   },
   "cloneQuality": {
+    "initialisms": "איות ראשי תיבות נפוצים",
     "title": "איכות השמע",
     "size": "בערך {{size}} MB בדקה; משתנה לפי המנוע.",
     "hint16": "טוב להקשיב ולשתף.",
@@ -504,6 +505,7 @@
     "selfTestUnreachable": "לא ניתן להריץ את המבחן העצמי. בדוק שVoiceStudio עדיין עובד, ואז נסה שוב."
   },
   "clone": {
+    "blend_voices": "מיזוג קולות",
     "title": "שכפול קול",
     "text_label": "תסריט",
     "paste": "הדבק",
@@ -733,6 +735,7 @@
     "no_audio_track": "בקובץ זה אין פס שמע, כך שאין דיבור שניתן לכתוב, לשכפל או לשכפל. בחר קובץ וידאו או אודיו המכיל צליל.",
     "source_language_required": "זיהוי דיבור לא דיווח באיזו שפה הוידאו הזה נאמר, אז לא ניתן לתרגם אותו כאן. פתח את הסרטון ב- Dubbing ובחר את שפת המקור שלו, או בחר מודל זיהוי דיבור שזוהה עם השפה.",
     "transcription_media_tool": "העתקה זקוקה לffmpeg, שVoiceStudio לא יכולה למצוא או להריץ. פתח את Settings → Audio tools ושימוש Download/Repair, או להתקין ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: your package manager) ולהריץ מחדש את VoiceStudio. ניתן גם להצביע על FFMPEG_PATH ב-ffmpeg בינארי.",
+    "backend_connection_lost": "החיבור לשרת של VoiceStudio אבד: הוא נעצר, הופעל מחדש או עדיין לא פועל. בדקו את Settings → Logs → Backend ונסו שוב.",
     "transcription_pipe_lost": "הצד האחורי איבד את צינור הפלט שלו לתוכנה בזמן הכתיבה (צינור שבור). התחל מחדש VoiceStudio ונסה שוב.",
     "reference_transcript_required": "לקטע הייחוס של הקול הזה אין תמליל. המנוע זקוק לתמליל כדי לשכפל את הקול. אפשר להוסיף את התמליל לפרופיל הקול או להתקין מודל להמרת דיבור לטקסט כדי לתמלל את הקטע אוטומטית.",
     "gpu_oom": "GPU לא היה מספיק זיכרון. סגרו תוכנות אחרות הדורשות הרבה GPUאו פנו את הדגמים, ואז נסו שוב. ניתן גם לבחור CPU בהגדרות → ביצועים ומכשיר או לבחור מנוע TTS קטן יותר.",
@@ -1644,6 +1647,14 @@
     "compute_device_title": "מכשיר עיבוד",
     "compute_device_env_pinned": "מושתל על ידי משתנה הסביבה OMNIVOICE_DEVICE",
     "perf_title": "ביצועים",
+    "omnivoice_runner_title": "מנוע ההרצה של OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: מהיר יותר ב-Apple Silicon ומטפל בכמה בקשות בו-זמנית.",
+    "omnivoice_runner_load_failed": "לא ניתן לקרוא את הגדרת מנוע ההרצה של OmniVoice.",
+    "omnivoice_runner_save_failed": "לא ניתן לשמור את מנוע ההרצה של OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "מודל MLX אינו מותקן: נעשה שימוש ב-PyTorch. הגדרות → מודלים: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "טעינת MLX נכשלה: נעשה שימוש ב-PyTorch. בחרו שוב ב-MLX כדי לנסות שוב.",
     "generate_timeout_cpu_note": "משתמשים בו כאשר הדור מתחיל בCPU. כאשר הוא נשמר כאן, הוא תמיד מנהל את הדור של CPU-משפחה - ללא קשר לתקציב המהיר מעלה.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "נכבה את torch.compile",
@@ -1998,9 +2009,12 @@
     "placeholder_rate_fit": "הדבק את השורה המתורגמת כדי לבדוק את תאריך הזמן שלה.",
     "changer": "שינוי קול",
     "cleanup": "ניקוי שמע",
+    "remove_mains_hum": "הסרת זמזום רשת החשמל (50/60 הרץ)",
     "cleanup_desc": "הפחתת רעשים ואיזון עוצמת הדיבור.",
     "converter": "ממיר שמע",
     "separate": "הפרדת שירה",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "שירה, תופים, בס וכלי נגינה אחרים",
     "separate_desc": "פיצול השירה והליווי לשני קובצי WAV.",
     "split": "הפרדה",
     "compare_desc": "האזנה לאותו טקסט בשני קולות.",
@@ -2074,6 +2088,13 @@
     "lock_identity": "נעול את זהות הקול"
   },
   "stories": {
+    "probeFailed": "FFprobe לא זמין. הורד או תיקן אותו בכלי אודיו, ואז נסי שוב.",
+    "soundtrack": "פסקול",
+    "backgroundMusic": "מוזיקת רקע",
+    "suggestEffects": "הצעת אפקטים קוליים",
+    "noSoundCues": "לא נמצאו רמזים קוליים.",
+    "addEffect": "הוספת אפקט",
+    "cueTime": "זמן (שנ׳)",
     "title": "עורך סיפורים",
     "subtitle": "ספר אודיו רב-שירים עם קולות לכל דמות",
     "cast": "ליהוק",
@@ -2245,6 +2266,10 @@
     "autocastDone_two": "ליהוק אוטומטי עבור {{lines}} שורות עם {{count}} קולות"
   },
   "audiobook": {
+    "check_narration": "בדיקת הקריינות",
+    "retry_mismatch": "הקלטה חוזרת אחת לשורות שלא התאימו",
+    "retaken": "הוקלטו מחדש",
+    "skipped": "דולגו",
     "cast": "ליהוק",
     "cast_hint": "מיפו כל [voice:NAME] בתסריט שלך לקול.",
     "cast_empty": "הוסף תגים [voice:NAME] לתסריט שלך כדי להשמיע קולות רבים.",
@@ -3024,6 +3049,17 @@
     "match_duration": "התאמה של אורך מקור",
     "match_duration_hint": "משך זמן של ה-take הממוחשב (הפס שמור) כדי לנחות קרוב לאורך הקליפ המקורי.",
     "keep_delivery": "שמור את המשלוח שלי",
+    "output_device": "התקן פלט",
+    "keep_mic_when_hidden": "השארת המיקרופון פעיל כשהחלון מוסתר (עבור כבל וירטואלי)",
+    "virtual_mic_hint": "לשיחות, בחרו כאן את הקלט של כבל וירטואלי מותקן וביישום האחר את הפלט שלו. הדיבור מושהה וייתכן שקטעים יושמטו.",
+    "output_routing_unavailable": "התקן השמע שנבחר אינו זמין.",
+    "singing": "המרת קול שירה (RVC)",
+    "singing_timeout": "המרת קול השירה חרגה ממגבלת הזמן. המתינו לפני ניסיון נוסף או נסו הקלטה קצרה יותר.",
+    "singing_setup_error": "בדקו את התקנת RVC, את קובצי המודל ואת הגדרות הסביבה.",
+    "singing_invalid_recording": "בחרו הקלטת שמע שניתנת לקריאה ובה שירה שניתן לשמוע.",
+    "singing_recording_too_long": "המירו הקלטות שירה במקטעים שאורכם עד 10 דקות.",
+    "singing_hint": "השתמשו בשירה מבודדת. ההמרה היא לקול שאומן ב-OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "השתמשו באוזניות. הצליל מגיע בהשהיה קלה.",
     "keep_delivery_hint": "שינוי רק הקול. התזמון, הפסקות והאינטונציה שלך נשארים כפי שהוקלט. כבה: הקליפ יתורגם ויושמע מחדש.",
     "keep_delivery_engine_required": "לשמור על הצרכים שלי של שליחה CosyVoice 3.",
     "keep_delivery_no_voices": "אין קול שיש לו הקלטה להמיר אליה. שיטוט קול מהקלטה, או כבה את האפשרות לשמור את המשלוח שלי.",
@@ -3812,6 +3848,7 @@
     "unknown": "בדיקת חומרה לא זמינה",
     "priority": "איכות הקול קודם, כלים אחרים חולקים את הזיכרון שנשאר.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU נושאים",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "התאמה מוערכת, עם מקום למערכת. משתמש במודלים מותקנים, תאימים לשפה; עולים בשימוש.",
     "reason": {
@@ -4781,6 +4818,9 @@
     "res_original": "מקורי"
   },
   "music": {
+    "extend": "הארכת הרצועה",
+    "remix": "רמיקס של הרצועה",
+    "added_duration": "משך נוסף: {{seconds}} שנ׳",
     "strip": "הסרת המילים וכל המטא־נתונים של השיר",
     "singer": "זמר",
     "personality": "אישיות",
@@ -4924,5 +4964,17 @@
     "layout_portrait": "תמונה גבוהה",
     "layout_script": "תסריט קודם",
     "layout_picture": "תמונה ראשונה"
+  },
+  "dubTracks": {
+    "original": "קול מקורי",
+    "dubbed": "קול מדובב",
+    "background": "רקע",
+    "solo": "סולו",
+    "no_voice": "הקול לא הופרד",
+    "no_dub": "טרם נוצר",
+    "no_background": "אין רקע מופרד",
+    "other_timing": "תזמון שונה",
+    "preview_plays": "מושמעת התצוגה המקדימה: רצועה אחת לא זמינה.",
+    "listen_only": "להאזנה בלבד. הייצוא לא משתנה."
   }
 }

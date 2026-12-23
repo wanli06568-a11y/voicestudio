@@ -32,6 +32,7 @@
     "tip": "Tip: shape the delivery with Emotion below, and add reactions such as laughs or sighs from Insert in the script."
   },
   "cloneQuality": {
+    "initialisms": "Spell common initialisms",
     "title": "Audio quality",
     "size": "About {{size}} MB per minute; varies by engine.",
     "hint16": "Good for listening and sharing.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Couldn't run the self-test. Check that VoiceStudio is still running, then try again."
   },
   "clone": {
+    "blend_voices": "Blend voices",
     "title": "Voice cloning",
     "text_label": "Script",
     "paste": "Paste",
@@ -728,6 +730,7 @@
     "no_audio_track": "This file has no audio track, so there is no speech to transcribe, dub or clone. Choose a video or audio file that contains sound.",
     "source_language_required": "Speech recognition did not report which language this video is spoken in, so it can't be translated here. Open the video in Dubbing and choose its source language, or pick a speech recognition model that detects the language.",
     "transcription_media_tool": "Transcription needs ffmpeg, which VoiceStudio could not find or run. Open Settings → Audio tools and use Download/Repair, or install ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: your package manager) and restart VoiceStudio. You can also point FFMPEG_PATH at an ffmpeg binary.",
+    "backend_connection_lost": "Lost the connection to the VoiceStudio backend: it stopped, restarted or isn't running yet. Check Settings → Logs → Backend, then try again.",
     "transcription_pipe_lost": "The backend lost its output pipe to the app while transcribing (broken pipe). Restart VoiceStudio and try again.",
     "reference_transcript_required": "This voice's reference clip has no transcript, which this engine needs to clone it. Add the transcript to the voice profile, or install a speech-to-text model so it can be transcribed automatically.",
     "gpu_oom": "The GPU ran out of memory. Close other GPU-heavy apps or unload models, then retry. You can also choose CPU in Settings → Performance & Device or select a smaller TTS engine.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Processing device",
     "compute_device_env_pinned": "Pinned by the OMNIVOICE_DEVICE environment variable",
     "perf_title": "Performance",
+    "omnivoice_runner_title": "OmniVoice runner",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: faster on Apple Silicon, handles several requests at once.",
+    "omnivoice_runner_load_failed": "Could not read the OmniVoice runner setting.",
+    "omnivoice_runner_save_failed": "Could not save the OmniVoice runner.",
+    "omnivoice_runner_fallback_not_installed": "MLX model not installed: using PyTorch. Settings → Models: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX failed to load: using PyTorch. Choose MLX again to retry.",
     "generate_timeout_cpu_note": "Used when generation runs on the CPU. Once saved here, this always governs CPU-family generation — independent of the accelerated budget above.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Disable torch.compile",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Paste the translated line to check against its time slot.",
     "changer": "Voice Changer",
     "cleanup": "Audio Cleanup",
+    "remove_mains_hum": "Remove mains hum (50/60 Hz)",
     "cleanup_desc": "Reduce background noise and even out speech levels.",
     "converter": "Audio Converter",
     "separate": "Vocal Separator",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Vocals, drums, bass and other instruments",
     "separate_desc": "Split vocals and backing music into two WAV files.",
     "split": "Separate",
     "compare_desc": "Hear two voices read the same script.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Lock voice identity"
   },
   "stories": {
+    "probeFailed": "FFprobe is unavailable. Download or repair it in Audio tools, then retry.",
+    "soundtrack": "Soundtrack",
+    "backgroundMusic": "Background music",
+    "suggestEffects": "Suggest sound effects",
+    "noSoundCues": "No sound cues found.",
+    "addEffect": "Add effect",
+    "cueTime": "Time (s)",
     "title": "Stories Editor",
     "subtitle": "Multi-track audiobook with per-character voices",
     "cast": "Cast",
@@ -2233,6 +2254,10 @@
     "nextLine": "Next line (↓)"
   },
   "audiobook": {
+    "check_narration": "Check narration",
+    "retry_mismatch": "Retake mismatched lines once",
+    "retaken": "Retaken",
+    "skipped": "Skipped",
     "cast": "Cast",
     "cast_hint": "Map each [voice:NAME] in your script to a voice.",
     "cast_empty": "Add [voice:NAME] tags to your script to cast multiple voices.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Match source duration",
     "match_duration_hint": "Time-stretch the converted take (pitch preserved) to land near the source clip's length.",
     "keep_delivery": "Keep my delivery",
+    "output_device": "Output device",
+    "keep_mic_when_hidden": "Keep microphone active when hidden (for virtual cable)",
+    "virtual_mic_hint": "Choose the virtual cable’s playback device here (e.g. CABLE Input) and its recording device in the call app (CABLE Output). Speech is delayed and phrases may be skipped.",
+    "output_routing_unavailable": "Selected audio device unavailable.",
+    "singing": "Singing voice conversion (RVC)",
+    "singing_timeout": "Singing conversion timed out. Wait before retrying or try a shorter recording.",
+    "singing_setup_error": "Check the RVC installation, model files and environment settings.",
+    "singing_invalid_recording": "Choose a readable audio recording with audible vocals.",
+    "singing_recording_too_long": "Convert vocal recordings in parts of up to 10 minutes.",
+    "singing_hint": "Use isolated vocals. Converts to the trained voice in OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Use headphones. You’ll hear the voice after a short delay.",
     "keep_delivery_hint": "Change only the voice. Your timing, pauses and intonation stay as recorded. Off: the clip is transcribed and re-spoken.",
     "keep_delivery_engine_required": "Keep my delivery needs CosyVoice 3.",
     "keep_delivery_no_voices": "No voice has a recording to convert into. Clone a voice from a recording, or turn off Keep my delivery.",
@@ -3787,6 +3823,7 @@
     "unknown": "Hardware check unavailable",
     "priority": "Voice quality first. Other tools share the remaining memory.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU threads",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Estimated fit, with room for the system. Uses installed, language-compatible models; loads on use.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Original"
   },
   "music": {
+    "extend": "Extend track",
+    "remix": "Remix track",
+    "added_duration": "Added duration: {{seconds}} s",
     "strip": "Strip lyrics and all song metadata",
     "singer": "Singer",
     "personality": "Personality",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Tall picture",
     "layout_script": "Script first",
     "layout_picture": "Picture first"
+  },
+  "dubTracks": {
+    "original": "Original voice",
+    "dubbed": "Dubbed voice",
+    "background": "Background",
+    "solo": "Solo",
+    "no_voice": "Voice not separated",
+    "no_dub": "Not generated yet",
+    "no_background": "No separated background",
+    "other_timing": "Different timing",
+    "preview_plays": "Playing the preview: a track is unavailable.",
+    "listen_only": "Listening only. Export is unchanged."
   }
 }

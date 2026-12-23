@@ -32,6 +32,7 @@
     "tip": "Ushauri: sura ya utoaji na hisia chini, na kuongeza majibu kama vile kicheko au mshtuko kutoka Insert katika script."
   },
   "cloneQuality": {
+    "initialisms": "Tamka vifupisho vya kawaida herufi kwa herufi",
     "title": "Ubora wa sauti",
     "size": "Kuhusu {{size}} MB kwa dakika; tofauti na injini.",
     "hint16": "Bora kwa ajili ya kusikiliza na kushiriki.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Hakuweza kukimbia kuji-mtihani. Angalia kwamba VoiceStudio bado ni mbio, kisha jaribu tena."
   },
   "clone": {
+    "blend_voices": "Changanya sauti",
     "title": "Kuiga sauti",
     "text_label": "Hati ya kusoma",
     "paste": "Ingiza",
@@ -728,6 +730,7 @@
     "no_audio_track": "Faili hii haina rekodi ya sauti, hivyo hakuna hotuba ya kuandika, dub au kuiga. Chagua video au faili ya sauti ambayo ina sauti.",
     "source_language_required": "Utambulisho wa mazungumzo haukuripoti lugha gani video hii inazungumzwa, kwa hivyo haiwezi kutafsiriwa hapa. Futa video katika Dubbing na uchague lugha yake ya chanzo, au chagua mfano wa utambuzi wa mazungumzo unaogundua lugha.",
     "transcription_media_tool": "Mahitaji ya transcription ffmpeg, ambayo VoiceStudio hakuweza kupata au kukimbia. Kufungua Mipangilio → zana Audio na matumizi Download / Kukarabati, au kufunga. ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: msimamizi wako mfuko) na kuanza tena. VoiceStudio. Unaweza pia pointi FFMPEG_PATH katika ffmpeg binary.",
+    "backend_connection_lost": "Muunganisho na seva ya nyuma ya VoiceStudio umekatika: imesimama, imeanza upya au bado haifanyi kazi. Angalia Settings → Logs → Backend, kisha ujaribu tena.",
     "transcription_pipe_lost": "backend alipoteza pato yake pipe kwa programu wakati transcribing (mpira kuvunjwa). Restart VoiceStudio na jaribu tena.",
     "reference_transcript_required": "sauti hii ya kumbukumbu clip haina transcript, ambayo injini hii inahitaji ku clone ni. Ongeza transcript kwa wasifu sauti, au kufunga hotuba-kwa-maandishi mfano hivyo inaweza kuwa transcribed moja kwa moja.",
     "gpu_oom": "GPU alikwenda nje ya kumbukumbu. Kufunga nyingine GPU-maombi nzito au unload mifano, kisha jaribu tena. Unaweza pia kuchagua CPU katika Settings → Mafanikio & Kifaa au kuchagua ndogo TTS injini.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Kusindika kifaa",
     "compute_device_env_pinned": "Pinned na OMNIVOICE_DEVICE mazingira kutofautiana",
     "perf_title": "Utendaji",
+    "omnivoice_runner_title": "Kiendeshi cha OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: haraka zaidi kwenye Apple Silicon, hushughulikia maombi kadhaa kwa wakati mmoja.",
+    "omnivoice_runner_load_failed": "Imeshindwa kusoma mpangilio wa kiendeshi cha OmniVoice.",
+    "omnivoice_runner_save_failed": "Imeshindwa kuhifadhi kiendeshi cha OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "Modeli ya MLX haijasakinishwa: inatumia PyTorch. Mipangilio → Maumbo: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX imeshindwa kupakia: inatumia PyTorch. Chagua MLX tena ili kujaribu upya.",
     "generate_timeout_cpu_note": "Kutumika wakati kizazi anaendesha juu ya CPU. Mara moja kuokolewa hapa, hii daima utawala CPU-familia kizazi — huru ya bajeti ya kasi juu.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Kuzuia torch.compile",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Paste mstari kutafsiriwa kuangalia dhidi ya sloti yake ya muda.",
     "changer": "Badili sauti",
     "cleanup": "Safisha sauti",
+    "remove_mains_hum": "Ondoa mvumo wa umeme (50/60 Hz)",
     "cleanup_desc": "Punguza kelele na sawazisha sauti ya matamshi.",
     "converter": "Kigeuzi cha sauti",
     "separate": "Tenganisha uimbaji",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Sauti za waimbaji, ngoma, besi na ala nyingine",
     "separate_desc": "Tenganisha uimbaji na muziki katika faili mbili za WAV.",
     "split": "Tenganisha",
     "compare_desc": "Sikia maandishi yale yale kwa sauti mbili.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Kufunga utambulisho sauti"
   },
   "stories": {
+    "probeFailed": "FFprobe haipatikani. Pakua au urekebishe katika zana za sauti, kisha jaribu tena.",
+    "soundtrack": "Wimbo wa sauti",
+    "backgroundMusic": "Muziki wa mandharinyuma",
+    "suggestEffects": "Pendekeza athari za sauti",
+    "noSoundCues": "Hakuna vidokezo vya sauti vilivyopatikana.",
+    "addEffect": "Ongeza athari",
+    "cueTime": "Muda (s)",
     "title": "Matukio ya Mhariri",
     "subtitle": "Kitabu cha sauti chenye mikondo kadhaa na sauti tofauti kwa kila mhusika",
     "cast": "Kucheza",
@@ -2233,6 +2254,10 @@
     "nextLine": "Mstari wafuatao (↓)"
   },
   "audiobook": {
+    "check_narration": "Kagua usimulizi",
+    "retry_mismatch": "Rekodi tena mistari isiyolingana mara moja",
+    "retaken": "Imerekodiwa tena",
+    "skipped": "Imerukwa",
     "cast": "Kucheza",
     "cast_hint": "Ramani kila [voice:NAME] katika script yako kwa sauti.",
     "cast_empty": "Kuongeza [voice:NAME] tags kwa script yako kutupa sauti nyingi.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Kulingana na muda wa chanzo",
     "match_duration_hint": "Wakati-kurefusha kubadilishwa kuchukua (mti uliohifadhiwa) kwa nchi karibu na urefu wa chanzo clip.",
     "keep_delivery": "Kuhifadhi utoaji wangu",
+    "output_device": "Kifaa cha kutoa sauti",
+    "keep_mic_when_hidden": "Weka maikrofoni ikiendelea kufanya kazi dirisha likifichwa (kwa kebo pepe)",
+    "virtual_mic_hint": "Kwa simu, chagua hapa ingizo la kebo pepe iliyosakinishwa na tokeo lake kwenye programu nyingine. Matamshi huchelewa na vifungu vinaweza kurukwa.",
+    "output_routing_unavailable": "Kifaa cha sauti kilichochaguliwa hakipatikani.",
+    "singing": "Ubadilishaji wa sauti ya uimbaji (RVC)",
+    "singing_timeout": "Muda wa kubadilisha sauti ya uimbaji umeisha. Subiri kabla ya kujaribu tena au tumia rekodi fupi zaidi.",
+    "singing_setup_error": "Kagua usakinishaji wa RVC, faili za modeli na mipangilio ya mazingira.",
+    "singing_invalid_recording": "Chagua rekodi ya sauti inayoweza kusomwa yenye uimbaji unaosikika.",
+    "singing_recording_too_long": "Badilisha rekodi za uimbaji kwa sehemu za hadi dakika 10.",
+    "singing_hint": "Tumia sauti za uimbaji zilizotengwa. Hubadilisha kuwa sauti iliyofunzwa katika OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Tumia vipokea sauti vya masikioni. Sauti inachelewa kidogo.",
     "keep_delivery_hint": "Badilisha sauti tu. Muda wako, mapumziko na intonation kukaa kama kumbukumbu. Off: clip ni kutafsiriwa na tena-kuzungumza.",
     "keep_delivery_engine_required": "Kuhifadhi mahitaji yangu ya utoaji CosyVoice 3.",
     "keep_delivery_no_voices": "Hakuna sauti ina rekodi ya kubadilishwa. Kuzalisha sauti kutoka rekodi, au kuzima Kuhifadhi utoaji wangu.",
@@ -3787,6 +3823,7 @@
     "unknown": "Hardware kuangalia haipatikani",
     "priority": "Ubora wa sauti kwanza. zana nyingine kushiriki kumbukumbu zilizobaki.",
     "specs": "{{ram}} GB ya RAM · {{cores}} threads ya CPU",
+    "ram": "{{ram}} GB ya RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Makadirio ya kutosha, na chumba kwa ajili ya mfumo. Matumizi imewekwa, lugha-sawa mifano; mizigo juu ya matumizi.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Asili"
   },
   "music": {
+    "extend": "Refusha wimbo",
+    "remix": "Changanya upya wimbo",
+    "added_duration": "Muda ulioongezwa: {{seconds}} s",
     "strip": "Ondoa maneno na metadata zote za wimbo",
     "singer": "Mwimbaji",
     "personality": "Haiba",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Picha ya juu",
     "layout_script": "Script kwanza",
     "layout_picture": "Picha kwanza"
+  },
+  "dubTracks": {
+    "original": "Sauti asili",
+    "dubbed": "Sauti iliyodabiwa",
+    "background": "Mandharinyuma",
+    "solo": "Peke yake",
+    "no_voice": "Sauti haijatenganishwa",
+    "no_dub": "Bado haijatengenezwa",
+    "no_background": "Hakuna mandharinyuma yaliyotenganishwa",
+    "other_timing": "Muda tofauti",
+    "preview_plays": "Inacheza hakikisho: wimbo mmoja haupatikani.",
+    "listen_only": "Kusikiliza tu. Uhamishaji haubadiliki."
   }
 }

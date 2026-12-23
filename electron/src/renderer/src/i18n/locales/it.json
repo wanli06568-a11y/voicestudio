@@ -32,6 +32,7 @@
     "tip": "Suggerimento: modella l’interpretazione con Emozione qui sotto e aggiungi reazioni come risate o sospiri da Inserisci nel copione."
   },
   "cloneQuality": {
+    "initialisms": "Leggi le sigle comuni lettera per lettera",
     "title": "Qualità audio",
     "size": "Circa {{size}} MB al minuto; varia secondo il motore.",
     "hint16": "Ideale per ascoltare e condividere.",
@@ -576,6 +577,7 @@
     "working": "Elaborazione…"
   },
   "clone": {
+    "blend_voices": "Combina voci",
     "text_label": "Testo",
     "paste": "Incolla",
     "paste_failed": "L’accesso agli appunti è bloccato. Incolla direttamente nel campo di testo con la tastiera.",
@@ -1353,6 +1355,14 @@
     "compute_device_title": "Dispositivo di calcolo",
     "compute_device_env_pinned": "Bloccato dalla variabile d'ambiente OMNIVOICE_DEVICE",
     "perf_title": "Prestazioni",
+    "omnivoice_runner_title": "Motore OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: più veloce su Apple Silicon, gestisce più richieste insieme.",
+    "omnivoice_runner_load_failed": "Impossibile leggere l’impostazione del motore OmniVoice.",
+    "omnivoice_runner_save_failed": "Impossibile salvare il motore OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "Modello MLX non installato: viene usato PyTorch. Impostazioni → Modelli: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "Caricamento di MLX non riuscito: viene usato PyTorch. Scegli di nuovo MLX per riprovare.",
     "generate_timeout_cpu_note": "Usato quando la generazione viene eseguita sulla CPU. Una volta salvato qui, questo valore governa sempre la generazione su CPU, indipendentemente dal budget accelerato sopra.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Usa modalità eager",
@@ -1784,9 +1794,12 @@
     "placeholder_rate_fit": "Incolla la riga tradotta per confrontarla con la sua durata.",
     "changer": "Cambia voce",
     "cleanup": "Pulizia audio",
+    "remove_mains_hum": "Rimuovi il ronzio di rete (50/60 Hz)",
     "cleanup_desc": "Riduci il rumore e uniforma il volume della voce.",
     "converter": "Convertitore audio",
     "separate": "Separazione vocale",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Voce, batteria, basso e altri strumenti",
     "separate_desc": "Separa voce e musica in due file WAV.",
     "split": "Separa",
     "compare_desc": "Ascolta lo stesso testo con due voci.",
@@ -1873,6 +1886,13 @@
     "not_found_body": "Questo indirizzo non corrisponde a nessuna pagina di VoiceStudio."
   },
   "stories": {
+    "probeFailed": "FFprobe non è disponibile. Scaricalo o riparalo in Strumenti audio e riprova.",
+    "soundtrack": "Colonna sonora",
+    "backgroundMusic": "Musica di sottofondo",
+    "suggestEffects": "Suggerisci effetti sonori",
+    "noSoundCues": "Nessun indizio sonoro trovato.",
+    "addEffect": "Aggiungi effetto",
+    "cueTime": "Tempo (s)",
     "title": "Redattore di storie",
     "subtitle": "Audiolibro multitraccia con voci per personaggio",
     "cast": "Cast",
@@ -2044,6 +2064,10 @@
     "autocastDone_many": "{{lines}} righe assegnate a {{count}} voci"
   },
   "audiobook": {
+    "check_narration": "Verifica narrazione",
+    "retry_mismatch": "Registra di nuovo le righe diverse una volta",
+    "retaken": "Registrate di nuovo",
+    "skipped": "Saltate",
     "cast": "Cast",
     "cast_hint": "Assegna una voce a ogni [voice:NAME] del tuo copione.",
     "cast_empty": "Aggiungi i tag [voice:NAME] al copione per assegnare più voci.",
@@ -2924,6 +2948,17 @@
     "match_duration": "Adatta alla durata sorgente",
     "match_duration_hint": "Allunga il risultato nel tempo (tono preservato) per avvicinarlo alla durata del clip sorgente.",
     "keep_delivery": "Mantieni la mia interpretazione",
+    "output_device": "Dispositivo di uscita",
+    "keep_mic_when_hidden": "Mantieni il microfono attivo quando la finestra è nascosta (per il cavo virtuale)",
+    "virtual_mic_hint": "Per le chiamate seleziona qui l'ingresso di un cavo virtuale installato e la sua uscita nell'altra app. La voce è ritardata e alcune frasi potrebbero essere omesse.",
+    "output_routing_unavailable": "Il dispositivo audio selezionato non è disponibile.",
+    "singing": "Conversione della voce cantata (RVC)",
+    "singing_timeout": "La conversione della voce cantata ha superato il limite di tempo. Attendi prima di riprovare o usa una registrazione più breve.",
+    "singing_setup_error": "Controlla l’installazione di RVC, i file del modello e le impostazioni dell’ambiente.",
+    "singing_invalid_recording": "Scegli una registrazione audio leggibile con voce cantata udibile.",
+    "singing_recording_too_long": "Converti le registrazioni di canto in parti di massimo 10 minuti.",
+    "singing_hint": "Usa voci isolate. Converte nella voce addestrata in OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Usa le cuffie. Sentirai la voce con un breve ritardo.",
     "keep_delivery_hint": "Cambia solo la voce. Tempi, pause e intonazione restano come registrati. Disattivato: il clip viene trascritto e ripronunciato.",
     "keep_delivery_engine_required": "«Mantieni la mia interpretazione» richiede CosyVoice 3.",
     "keep_delivery_no_voices": "Nessuna voce ha una registrazione in cui convertire. Clona una voce da una registrazione o disattiva Mantieni la mia interpretazione.",
@@ -3279,6 +3314,7 @@
     "no_audio_track": "Questo file non ha una traccia audio, quindi non c'è parlato da trascrivere, doppiare o clonare. Scegli un file video o audio che contenga suono.",
     "source_language_required": "Il riconoscimento vocale non ha indicato in quale lingua è parlato questo video, quindi non può essere tradotto qui. Apri il video in Doppiaggio e scegli la lingua di origine, oppure seleziona un modello di riconoscimento vocale che rileva la lingua.",
     "transcription_media_tool": "La trascrizione richiede ffmpeg, che VoiceStudio non ha trovato o non è riuscito a eseguire. Apri Impostazioni → Strumenti audio e usa Scarica/Ripara, oppure installa ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: il tuo gestore di pacchetti) e riavvia VoiceStudio. Puoi anche puntare FFMPEG_PATH a un binario ffmpeg.",
+    "backend_connection_lost": "Connessione al backend di VoiceStudio persa: si è arrestato, è stato riavviato o non è ancora in esecuzione. Controlla Settings → Logs → Backend, poi riprova.",
     "transcription_pipe_lost": "Il backend ha perso il canale di output verso l'app durante la trascrizione (broken pipe). Riavvia VoiceStudio e riprova.",
     "reference_transcript_required": "La clip di riferimento di questa voce non ha una trascrizione, di cui questo motore ha bisogno per clonarla. Aggiungi la trascrizione al profilo vocale oppure installa un modello di riconoscimento vocale per trascriverla automaticamente.",
     "gpu_oom": "La GPU ha esaurito la memoria. Chiudi le altre app che usano molto la GPU o scarica i modelli, poi riprova. Puoi anche scegliere la CPU in Impostazioni → Prestazioni e dispositivo o selezionare un motore TTS più piccolo.",
@@ -3812,6 +3848,7 @@
     "unknown": "Verifica hardware non disponibile",
     "priority": "Prima la qualità della voce. Gli altri strumenti condividono la memoria rimanente.",
     "specs": "{{ram}} GB di RAM · {{cores}} thread CPU",
+    "ram": "{{ram}} GB di RAM",
     "vram": "{{memory}} GB di VRAM",
     "estimate": "Stima con spazio per il sistema. Usa modelli installati compatibili con la lingua; li carica all’uso.",
     "reason": {
@@ -4781,6 +4818,9 @@
     "res_original": "Originale"
   },
   "music": {
+    "extend": "Estendi brano",
+    "remix": "Remixa brano",
+    "added_duration": "Durata aggiunta: {{seconds}} s",
     "strip": "Rimuovi il testo e tutti i metadati del brano",
     "singer": "Cantante",
     "personality": "Personalità",
@@ -4924,5 +4964,17 @@
     "layout_portrait": "Immagine verticale",
     "layout_script": "Prima il copione",
     "layout_picture": "Prima l’immagine"
+  },
+  "dubTracks": {
+    "original": "Voce originale",
+    "dubbed": "Voce doppiata",
+    "background": "Sottofondo",
+    "solo": "Solo",
+    "no_voice": "Voce non separata",
+    "no_dub": "Non ancora generata",
+    "no_background": "Nessun sottofondo separato",
+    "other_timing": "Tempi diversi",
+    "preview_plays": "Si sente l’anteprima: una traccia non è disponibile.",
+    "listen_only": "Solo ascolto. L’esportazione non cambia."
   }
 }

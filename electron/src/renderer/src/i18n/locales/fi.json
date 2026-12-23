@@ -32,6 +32,7 @@
     "tip": "Vinkki: muotoile toimitus alla olevan Tunne-kohdan avulla ja lisää komentosarjaan reaktioita, kuten naurua tai huokauksia, Lisää-kohdasta."
   },
   "cloneQuality": {
+    "initialisms": "Tavaa yleiset lyhenteet",
     "title": "Äänenlaatu",
     "size": "Noin {{size}} MB minuutissa; vaihtelee moottorin mukaan.",
     "hint16": "Hyvä kuunteluun ja jakamiseen.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Tarkista, että VoiceStudio on edelleen käynnissä, ja yritä sitten uudelleen."
   },
   "clone": {
+    "blend_voices": "Yhdistä ääniä",
     "title": "Äänen kloonaus",
     "text_label": "Komentosarja",
     "paste": "Liitä",
@@ -728,6 +730,7 @@
     "no_audio_track": "Tässä tiedostossa ei ole ääniraitaa, joten siinä ei ole puheentunnistusta, dublaamista tai kloonausta. Valitse video- tai äänitiedosto, joka sisältää ääntä.",
     "source_language_required": "Puheentunnistus ei ilmoittanut, millä kielellä tämä video on puhuttu, joten sitä ei voida kääntää täällä. Avaa video Dubbing-toiminnossa ja valitse sen lähdekieli tai valitse puheentunnistamomalli, joka tunnistaa kielen.",
     "transcription_media_tool": "Transkriptio tarvitsee ffmpeg, jota VoiceStudio ei löytänyt tai ajanut. Avaa Asetukset → Äänityökalut ja käytä Download/Repair-toimintoa tai asenna ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: paketinhallintaohjelmasi) ja käynnistä VoiceStudio uudelleen. Voit myös osoittaa FFMPEG_PATH binääriin ffmpeg.",
+    "backend_connection_lost": "Yhteys VoiceStudion taustapalveluun katkesi: se pysähtyi, käynnistyi uudelleen tai ei ole vielä käynnissä. Tarkista Settings → Logs → Backend ja yritä uudelleen.",
     "transcription_pipe_lost": "Backend menetti ulostuloputkensa sovellukseen transkriptiota tehtäessä (rikkinäinen putki). Käynnistä VoiceStudio uudelleen ja yritä uudelleen.",
     "reference_transcript_required": "Tämän äänen viiteleikkeen transkripti puuttuu, koska moottori tarvitsee sen kloonausta varten. Lisää transkripti ääniprofiiliin tai asenna puheesta tekstiin -malli, jotta se voidaan transkriptoida automaattisesti.",
     "gpu_oom": "GPU:n muisti loppui, sulje muut GPU-raskaat sovellukset tai poista mallit ja yritä uudelleen. Voit myös valita CPU Asetukset → Suorituskyky ja laite -valikosta tai valita pienemmän TTS moottorin.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Käsittelylaite",
     "compute_device_env_pinned": "Pinnattu ympäristömuuttujalla OMNIVOICE_DEVICE",
     "perf_title": "Suorituskyky",
+    "omnivoice_runner_title": "OmniVoice-ajoympäristö",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: nopeampi Apple Silicon -laitteilla, käsittelee useita pyyntöjä kerralla.",
+    "omnivoice_runner_load_failed": "OmniVoice-ajoympäristön asetusta ei voitu lukea.",
+    "omnivoice_runner_save_failed": "OmniVoice-ajoympäristöä ei voitu tallentaa.",
+    "omnivoice_runner_fallback_not_installed": "MLX-mallia ei ole asennettu: käytetään PyTorchia. Asetukset → Mallit: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX:n lataus epäonnistui: käytetään PyTorchia. Yritä uudelleen valitsemalla MLX.",
     "generate_timeout_cpu_note": "Käytetään, kun sukupolvi toimii CPU:ssä. Kun tämä on tallennettu, se ohjaa aina CPU-perheen sukupolvea — riippumatta yllä olevasta nopeutetusta budjetista.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Poista torch.compile käytöstä",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Liitä käännetty rivi tarkistaaksesi sen ajankohta.",
     "changer": "Äänenmuunnin",
     "cleanup": "Äänen puhdistus",
+    "remove_mains_hum": "Poista verkkohurina (50/60 Hz)",
     "cleanup_desc": "Vaimenna kohinaa ja tasaa puheen voimakkuutta.",
     "converter": "Äänitiedoston muunnos",
     "separate": "Laulun erottelu",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Laulu, rummut, basso ja muut soittimet",
     "separate_desc": "Erota laulu ja säestys kahteen WAV-tiedostoon.",
     "split": "Erottele",
     "compare_desc": "Kuuntele sama teksti kahdella äänellä.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Lukitse ääniidentiteetti"
   },
   "stories": {
+    "probeFailed": "FFprobe ei ole käytettävissä. Lataa tai korjaa se Äänityökalut-ohjelmassa ja yritä uudelleen.",
+    "soundtrack": "Ääniraita",
+    "backgroundMusic": "Taustamusiikki",
+    "suggestEffects": "Ehdota äänitehosteita",
+    "noSoundCues": "Äänivihjeitä ei löytynyt.",
+    "addEffect": "Lisää tehoste",
+    "cueTime": "Aika (s)",
     "title": "Tarinaeditori",
     "subtitle": "Moniraidan äänikirja, jossa on hahmokohtaisia ääniä",
     "cast": "Roolitus",
@@ -2233,6 +2254,10 @@
     "nextLine": "Seuraava rivi (↓)"
   },
   "audiobook": {
+    "check_narration": "Tarkista kerronta",
+    "retry_mismatch": "Äänitä poikkeavat rivit kerran uudelleen",
+    "retaken": "Äänitetty uudelleen",
+    "skipped": "Ohitettu",
     "cast": "Roolitus",
     "cast_hint": "Määritä jokainen [voice:NAME] käsikirjoituksessasi ääneen.",
     "cast_empty": "Lisää [voice:NAME]-tunnisteita skriptiisi, jotta voit käyttää useita ääniä.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Sovita alkuperäiseen kestoon",
     "match_duration_hint": "Venytä muunnetun otoksen aikaa (äänenkorkeus säilytetään) niin, että se laskeutuu lähelle lähdeleikkeen pituutta.",
     "keep_delivery": "Pidä toimitukseni",
+    "output_device": "Lähtölaite",
+    "keep_mic_when_hidden": "Pidä mikrofoni päällä ikkunan ollessa piilossa (virtuaalikaapelia varten)",
+    "virtual_mic_hint": "Valitse puheluita varten tästä asennetun virtuaalikaapelin tulo ja toisesta sovelluksesta sen lähtö. Puhe viivästyy ja ilmauksia voi jäädä väliin.",
+    "output_routing_unavailable": "Valittu äänilaite ei ole käytettävissä.",
+    "singing": "Lauluäänen muunnos (RVC)",
+    "singing_timeout": "Lauluäänen muunnoksen aikaraja ylittyi. Odota ennen uutta yritystä tai kokeile lyhyempää tallennetta.",
+    "singing_setup_error": "Tarkista RVC-asennus, mallitiedostot ja ympäristöasetukset.",
+    "singing_invalid_recording": "Valitse luettavissa oleva äänitallenne, jossa kuuluu laulua.",
+    "singing_recording_too_long": "Muunna laulutallenteet enintään 10 minuutin osissa.",
+    "singing_hint": "Käytä eristettyä lauluraitaa. Muuntaa OMNIVOICE_RVC_MODEL-mallin koulutettuun ääneen.",
+    "mic_preview_hint": "Käytä kuulokkeita. Äänessä on pieni viive.",
     "keep_delivery_hint": "Muuta vain ääntä, ja ajoitus, tauot ja intonaatio säilyvät tallennettuina. Pois päältä: leike transkriboidaan ja puhutaan uudelleen.",
     "keep_delivery_engine_required": "Säilytä toimitustarpeeni CosyVoice 3.",
     "keep_delivery_no_voices": "Äänellä ei ole tallennusta, joka muunnetaan. Kloonaa ääni tallenteesta tai laita Säilytä toimitus pois päältä.",
@@ -3787,6 +3823,7 @@
     "unknown": "Laitteiston tarkistus ei käytettävissä",
     "priority": "Äänenlaatu on etusijalla. Muut työkalut jakavat jäljellä olevan muistin.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU viestiketjuja",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Arvioitu sopivuus, jossa on tilaa järjestelmälle. Käyttää asennettuja, kieliyhteensopivia malleja; kuormitukset käytön aikana.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Alkuperäinen"
   },
   "music": {
+    "extend": "Pidennä kappaletta",
+    "remix": "Remiksaa kappale",
+    "added_duration": "Lisätty kesto: {{seconds}} s",
     "strip": "Poista sanoitukset ja kaikki kappaleen metatiedot",
     "singer": "Laulaja",
     "personality": "Persoonallisuus",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Pystysuora kuva",
     "layout_script": "Komentosarja ensin",
     "layout_picture": "Kuva ensin"
+  },
+  "dubTracks": {
+    "original": "Alkuperäinen ääni",
+    "dubbed": "Dubattu ääni",
+    "background": "Tausta",
+    "solo": "Soolo",
+    "no_voice": "Ääntä ei ole eroteltu",
+    "no_dub": "Ei vielä luotu",
+    "no_background": "Ei eroteltua taustaa",
+    "other_timing": "Eri ajoitus",
+    "preview_plays": "Esikatselu soi: yksi raita ei ole saatavilla.",
+    "listen_only": "Vain kuunteluun. Vienti ei muutu."
   }
 }

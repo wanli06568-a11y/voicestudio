@@ -32,6 +32,7 @@
     "tip": "Consell: formeu la presentació amb Emoció a sota, i afegiu reaccions com ara rialles o sospirs des d' Insereix a l' script."
   },
   "cloneQuality": {
+    "initialisms": "Lletreja les sigles habituals",
     "title": "Qualitat d' àudio",
     "size": "Al voltant de {{size}} MB per minut; varia segons el motor.",
     "hint16": "És bo per escoltar i compartir.",
@@ -504,6 +505,7 @@
     "selfTestUnreachable": "No s' ha pogut executar l' autoprova. Comproveu que VoiceStudio encara s' executi i torneu- ho a provar."
   },
   "clone": {
+    "blend_voices": "Barreja veus",
     "title": "Clonació de veu",
     "text_label": "Text",
     "paste": "Enganxa",
@@ -733,6 +735,7 @@
     "no_audio_track": "Aquest fitxer no té cap pista d' àudio, per tant no hi ha cap veu per transcriure, doblar o clonar. Escolliu un fitxer de vídeo o àudio que contingui so.",
     "source_language_required": "El reconeixement de veu no ha informat en quin idioma es parla aquest vídeo, per tant no es pot traduir aquí. Obreu el vídeo en Doblatge i escolliu l' idioma d' origen, o escolliu un model de reconeixement de veu que detecti l' idioma.",
     "transcription_media_tool": "La transcripció necessita ffmpeg, que VoiceStudio no ha pogut trobar o executar. Obre Arranjament → Eines d'àudio i usa Baixa/Repara, o instal·la. ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: el vostre gestor de paquets) i reinicieu. VoiceStudio. També podeu apuntar FFMPEG_PATH a un binari ffmpeg.",
+    "backend_connection_lost": "S'ha perdut la connexió amb el servidor de VoiceStudio: s'ha aturat, s'ha reiniciat o encara no s'executa. Consulteu Settings → Logs → Backend i torneu-ho a provar.",
     "transcription_pipe_lost": "El dorsal ha perdut el conducte de sortida a l' aplicació en transcriure (canal trencat). Reinicieu VoiceStudio i torneu- ho a provar.",
     "reference_transcript_required": "El clip de referència d' aquesta veu no té transcripció, que aquest motor necessita per clonar- la. Afegiu la transcripció al perfil de veu, o instal· leu un model de veu a text per a que es pugui transcriure automàticament.",
     "gpu_oom": "El GPU s' ha quedat sense memòria. Tanca altres aplicacions GPUo descarrega els models, i torna a provar- ho. També pots escollir CPU a Arranjament → Rendiment i dispositiu o seleccionar un motor TTS més petit.",
@@ -1644,6 +1647,14 @@
     "compute_device_title": "Dispositiu de processament",
     "compute_device_env_pinned": "Fixat per la variable d' entorn OMNIVOICE_DEVICE",
     "perf_title": "Rendiment",
+    "omnivoice_runner_title": "Executor d’OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: més ràpid amb Apple Silicon, gestiona diverses peticions alhora.",
+    "omnivoice_runner_load_failed": "No s’ha pogut llegir la configuració de l’executor d’OmniVoice.",
+    "omnivoice_runner_save_failed": "No s’ha pogut desar l’executor d’OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "Model MLX no instal·lat: s’usa PyTorch. Configuració → Plantilles: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "No s’ha pogut carregar MLX: s’usa PyTorch. Torna a triar MLX per reintentar-ho.",
     "generate_timeout_cpu_note": "S' usa quan la generació s' executa en el CPU. Una vegada desat aquí, sempre governa la generació de la família CPU- independentment del pressupost accelerat anterior.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Desactiva torch.compile",
@@ -1998,9 +2009,12 @@
     "placeholder_rate_fit": "Enganxeu la línia traduïda per a comprovar- la amb la seva franja horària.",
     "changer": "Canvi de veu",
     "cleanup": "Neteja d’àudio",
+    "remove_mains_hum": "Elimina el brunzit de la xarxa elèctrica (50/60 Hz)",
     "cleanup_desc": "Redueix el soroll i iguala el volum de la parla.",
     "converter": "Conversor d’àudio",
     "separate": "Separador de veus",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Veus, bateria, baix i altres instruments",
     "separate_desc": "Separa la veu i la música en dos fitxers WAV.",
     "split": "Separa",
     "compare_desc": "Escolta el mateix text amb dues veus.",
@@ -2074,6 +2088,13 @@
     "lock_identity": "Bloqueja la identitat de veu"
   },
   "stories": {
+    "probeFailed": "FFprobe no està disponible. Baixeu-lo o repareu-lo a les eines d'àudio i torneu-ho a provar.",
+    "soundtrack": "Banda sonora",
+    "backgroundMusic": "Música de fons",
+    "suggestEffects": "Suggereix efectes sonors",
+    "noSoundCues": "No s’han trobat indicis sonors.",
+    "addEffect": "Afegeix un efecte",
+    "cueTime": "Temps (s)",
     "title": "Editor d’històries",
     "subtitle": "Audiollibre multipista amb veus per caràcter",
     "cast": "Repartiment de veus",
@@ -2245,6 +2266,10 @@
     "autocastDone_many": "Assignació automàtica de {{lines}} línies a {{count}} veus"
   },
   "audiobook": {
+    "check_narration": "Comprova la narració",
+    "retry_mismatch": "Torna a gravar les discrepàncies un cop",
+    "retaken": "Regravades",
+    "skipped": "Omeses",
     "cast": "Repartiment de veus",
     "cast_hint": "Assigneu a cada [voice:NAME] del vostre guió una veu.",
     "cast_empty": "Afegiu etiquetes [voice:NAME] al vostre guió per a transmetre múltiples veus.",
@@ -3024,6 +3049,17 @@
     "match_duration": "Coincideix amb la durada de l' origen",
     "match_duration_hint": "Estira temporalment la presa convertida (preservant el to) per a aterrar prop de la longitud del clip origen.",
     "keep_delivery": "Mantingues la meva entrega",
+    "output_device": "Dispositiu de sortida",
+    "keep_mic_when_hidden": "Mantén el micròfon actiu amb la finestra oculta (per al cable virtual)",
+    "virtual_mic_hint": "Per a trucades, tria aquí l’entrada d'un cable virtual instal·lat i la sortida corresponent a l'altra aplicació. La veu té retard i es poden ometre frases.",
+    "output_routing_unavailable": "El dispositiu d'àudio seleccionat no està disponible.",
+    "singing": "Conversió de veu cantada (RVC)",
+    "singing_timeout": "S'ha esgotat el temps de conversió de veu cantada. Espera abans de tornar-ho a provar o utilitza una gravació més curta.",
+    "singing_setup_error": "Comprova la instal·lació de RVC, els fitxers del model i la configuració de l’entorn.",
+    "singing_invalid_recording": "Tria un enregistrament d’àudio llegible amb veu cantada audible.",
+    "singing_recording_too_long": "Converteix els enregistraments de cant en fragments de fins a 10 minuts.",
+    "singing_hint": "Utilitza vocals aïllades. Converteix a la veu entrenada a OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Fes servir auriculars pel retard de l’àudio.",
     "keep_delivery_hint": "Canvia només la veu. La vostra sincronització, pauses i entonació es mantenen com a gravades. Desactivat: el clip es transcriu i es torna a parlar.",
     "keep_delivery_engine_required": "Mantingui les meves necessitats de lliurament CosyVoice 3.",
     "keep_delivery_no_voices": "Cap veu té una gravació a la que convertir- se. Cloneu una veu d' una gravació, o desactiveu Conserva la meva entrega.",
@@ -3812,6 +3848,7 @@
     "unknown": "Comprovació de maquinari no disponible",
     "priority": "La qualitat de la veu primer. Altres eines comparteixen la memòria restant.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU fils",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Ajusta estimat, amb espai per al sistema. Usa els models instal· lats, compatibles amb el llenguatge; es carrega en usar- lo.",
     "reason": {
@@ -4781,6 +4818,9 @@
     "res_original": "Original"
   },
   "music": {
+    "extend": "Allarga la pista",
+    "remix": "Remescla la pista",
+    "added_duration": "Durada afegida: {{seconds}} s",
     "strip": "Elimina la lletra i totes les metadades de la cançó",
     "singer": "Cantant",
     "personality": "Personalitat",
@@ -4924,5 +4964,17 @@
     "layout_portrait": "Imatge alta",
     "layout_script": "Primer l' script",
     "layout_picture": "Primer la imatge"
+  },
+  "dubTracks": {
+    "original": "Veu original",
+    "dubbed": "Veu doblada",
+    "background": "Fons",
+    "solo": "Solo",
+    "no_voice": "Veu no separada",
+    "no_dub": "Encara no generada",
+    "no_background": "Sense fons separat",
+    "other_timing": "Temporització diferent",
+    "preview_plays": "Sona la previsualització: falta una pista.",
+    "listen_only": "Només per escoltar. L’exportació no canvia."
   }
 }

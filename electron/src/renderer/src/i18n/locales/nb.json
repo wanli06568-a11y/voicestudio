@@ -32,6 +32,7 @@
     "tip": "Tips: Form leveringen med Emotion nedenfor, og legg til reaksjoner som latter eller sukk fra Insert i skriptet."
   },
   "cloneQuality": {
+    "initialisms": "Stav vanlige forkortelser",
     "title": "Lydkvalitet",
     "size": "Omtrent {{size}} MB per minutt; varierer etter motor.",
     "hint16": "Bra for å lytte og dele.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Kunne ikke kjøre selvtesten. Sjekk at VoiceStudio fortsatt kjører, og prøv igjen."
   },
   "clone": {
+    "blend_voices": "Bland stemmer",
     "title": "Stemmekloning",
     "text_label": "Manus",
     "paste": "Lim inn",
@@ -728,6 +730,7 @@
     "no_audio_track": "Denne fila har ikke noe lydspor, så det er ingen tale å transkribere, duble eller klone. Velg en video- eller lydfil som inneholder lyd.",
     "source_language_required": "Talegjenkjenning rapporterte ikke hvilket språk denne videoen er snakket på, så den kan ikke oversettes her. Åpne videoen i Dubbing og velg kildespråket, eller velg en talegjenkjenningsmodell som oppdager språket.",
     "transcription_media_tool": "Transkripsjon trenger ffmpeg, som VoiceStudio ikke kunne finne eller kjøre. Åpne Innstillinger → Lydverktøy og bruk Last ned/reparer, eller installer ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: din pakkebehandler) og start VoiceStudio på nytt. Du kan også peke FFMPEG_PATH på en ffmpeg binær.",
+    "backend_connection_lost": "Mistet forbindelsen til VoiceStudio-bakenden: den har stoppet, startet på nytt eller kjører ikke ennå. Sjekk Settings → Logs → Backend og prøv igjen.",
     "transcription_pipe_lost": "Bakstykket mistet utdatarøret til programmet under transkripsjon (ødelagt rør). Start på nytt VoiceStudio og prøv igjen.",
     "reference_transcript_required": "Referanseklippet til denne stemmen har ingen transkripsjon, som denne motoren trenger for å klone den. Legg til transkripsjonen i stemmeprofilen, eller installer en tale- til- tekst- modell slik at den kan transkriberes automatisk.",
     "gpu_oom": "GPU gikk tom for minne. Lukk andre GPU- tunge programmer eller last av modeller, og prøv igjen. Du kan også velge CPU i Innstillinger → Ytelse og enhet eller velge en mindre TTS motor.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Behandlingsenhet",
     "compute_device_env_pinned": "Festet av miljøvariabelen OMNIVOICE_DEVICE",
     "perf_title": "Ytelse",
+    "omnivoice_runner_title": "OmniVoice-kjører",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: raskere på Apple Silicon, håndterer flere forespørsler samtidig.",
+    "omnivoice_runner_load_failed": "Kunne ikke lese innstillingen for OmniVoice-kjøreren.",
+    "omnivoice_runner_save_failed": "Kunne ikke lagre OmniVoice-kjøreren.",
+    "omnivoice_runner_fallback_not_installed": "MLX-modellen er ikke installert: bruker PyTorch. Innstillinger → Modeller: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX kunne ikke lastes: bruker PyTorch. Velg MLX på nytt for å prøve igjen.",
     "generate_timeout_cpu_note": "Brukes når generasjon kjører på CPU. Når lagret her, styrer dette alltid CPU-familiegenerasjon — uavhengig av akselerert budsjett ovenfor.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Slå av torch. compile",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Lim inn den oversatte linjen for å sjekke mot tidsrommet.",
     "changer": "Stemmebytte",
     "cleanup": "Lydrensing",
+    "remove_mains_hum": "Fjern nettbrum (50/60 Hz)",
     "cleanup_desc": "Demp støy og jevn ut talevolumet.",
     "converter": "Lydkonvertering",
     "separate": "Skill ut vokal",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Vokal, trommer, bass og andre instrumenter",
     "separate_desc": "Del vokal og musikk i to WAV-filer.",
     "split": "Skill ut",
     "compare_desc": "Hør samme tekst med to stemmer.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Lås stemmeidentitet"
   },
   "stories": {
+    "probeFailed": "FFprobe er ikke tilgjengelig. Last ned eller reparer den i Lydverktøy, og prøv deretter på nytt.",
+    "soundtrack": "Lydspor",
+    "backgroundMusic": "Bakgrunnsmusikk",
+    "suggestEffects": "Foreslå lydeffekter",
+    "noSoundCues": "Ingen lydhint funnet.",
+    "addEffect": "Legg til effekt",
+    "cueTime": "Tid (s)",
     "title": "Fortellingsredigering",
     "subtitle": "Multi-track lydbok med per-tegn stemmer",
     "cast": "Rollebesetning",
@@ -2233,6 +2254,10 @@
     "nextLine": "Neste linje (↓)"
   },
   "audiobook": {
+    "check_narration": "Sjekk opplesningen",
+    "retry_mismatch": "Ta opp avvikende linjer på nytt én gang",
+    "retaken": "Tatt opp på nytt",
+    "skipped": "Hoppet over",
     "cast": "Rollebesetning",
     "cast_hint": "Kartlegg hver [voice:NAME] i skriptet ditt til en stemme.",
     "cast_empty": "Legg til [voice:NAME] tagger i skriptet for å kaste flere stemmer.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Tilpass til originalens varighet",
     "match_duration_hint": "Strekk det konverterte opptaket (tonehøyden bevart) til å lande nær kildeklippets lengde.",
     "keep_delivery": "Behold min levering",
+    "output_device": "Utdataenhet",
+    "keep_mic_when_hidden": "Hold mikrofonen aktiv når vinduet er skjult (for virtuell kabel)",
+    "virtual_mic_hint": "For anrop velger du inngangen til en installert virtuell kabel her og utgangen i den andre appen. Tale forsinkes, og fraser kan bli hoppet over.",
+    "output_routing_unavailable": "Valgt lydenhet er utilgjengelig.",
+    "singing": "Konvertering av sangstemme (RVC)",
+    "singing_timeout": "Konvertering av sangstemme tok for lang tid. Vent før du prøver igjen, eller bruk et kortere opptak.",
+    "singing_setup_error": "Kontroller RVC-installasjonen, modellfilene og miljøinnstillingene.",
+    "singing_invalid_recording": "Velg et lesbart lydopptak med hørbar sang.",
+    "singing_recording_too_long": "Konverter sangopptak i deler på opptil 10 minutter.",
+    "singing_hint": "Bruk isolert vokal. Konverterer til den trente stemmen i OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Bruk hodetelefoner. Lyden er litt forsinket.",
     "keep_delivery_hint": "Endre bare stemmen. Timing, pauser og intonasjon forblir som de er tatt opp. Av: Klippet transkriberes og blir sagt på nytt.",
     "keep_delivery_engine_required": "Behold mine leveringsbehov CosyVoice 3.",
     "keep_delivery_no_voices": "Klone en stemme fra et opptak, eller slå av Behold min levering, hvis du vil beholde stemmen i opptaket.",
@@ -3787,6 +3823,7 @@
     "unknown": "Maskinvarekontroll ikke tilgjengelig",
     "priority": "Talekvalitet først. Andre verktøy deler det gjenværende minnet.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU tråder",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Beregnet passform, med plass til systemet. Bruker installerte, språkkompatible modeller; belaster ved bruk.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Opprinnelig"
   },
   "music": {
+    "extend": "Forleng låten",
+    "remix": "Remiks låten",
+    "added_duration": "Lagt til varighet: {{seconds}} s",
     "strip": "Fjern sangtekst og alle metadata for sangen",
     "singer": "Sanger",
     "personality": "Personlighet",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Høyt bilde",
     "layout_script": "Skript først",
     "layout_picture": "Bilde først"
+  },
+  "dubTracks": {
+    "original": "Original stemme",
+    "dubbed": "Dubbet stemme",
+    "background": "Bakgrunn",
+    "solo": "Solo",
+    "no_voice": "Stemmen er ikke skilt ut",
+    "no_dub": "Ikke generert ennå",
+    "no_background": "Ingen separat bakgrunn",
+    "other_timing": "Annen timing",
+    "preview_plays": "Spiller forhåndsvisningen: et spor mangler.",
+    "listen_only": "Kun for lytting. Eksporten endres ikke."
   }
 }

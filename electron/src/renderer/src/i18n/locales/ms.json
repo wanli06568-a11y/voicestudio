@@ -32,6 +32,7 @@
     "tip": "Tip: bentuk penghantaran dengan Emosi di bawah, dan tambah reaksi seperti ketawa atau sebak dari Selit dalam skrip."
   },
   "cloneQuality": {
+    "initialisms": "Eja singkatan lazim",
     "title": "Kualiti audio",
     "size": "Sekitar {{size}} MB per minit; berbeza mengikut enjin.",
     "hint16": "Bagus untuk mendengar dan berkongsi.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Tidak dapat jalankan ujian-sendiri. Semak bahawa VoiceStudio masih berjalan, kemudian cuba lagi."
   },
   "clone": {
+    "blend_voices": "Gabungkan suara",
     "title": "Pengklonan suara",
     "text_label": "Skrip",
     "paste": "Tampal",
@@ -728,6 +730,7 @@
     "no_audio_track": "Fail ini tiada trek audio, jadi tiada ucapan untuk ditranskripsikan, diduplikasi atau diklon. Pilih fail video atau audio yang mengandungi bunyi.",
     "source_language_required": "Pengenalan ucapan tidak melaporkan bahasa mana video ini diucapkan, jadi ia tidak boleh diterjemah di sini. Buka video dalam Dubbing dan pilih bahasa sumbernya, atau pilih model pengenalan percakapan yang mengesan bahasa.",
     "transcription_media_tool": "Transkripsi memerlukan ffmpeg, yang mana VoiceStudio tidak dapat dijumpai atau dilaksanakan. Buka Tetapan → Alat Audio dan gunakan Muat turun/Perbaiki, atau pasang ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: pengurus pakej anda) dan mulakan semula VoiceStudio. Anda juga boleh tunjukkan FFMPEG_PATH pada binari ffmpeg.",
+    "backend_connection_lost": "Sambungan ke backend VoiceStudio terputus: ia telah berhenti, dimulakan semula atau belum berjalan. Semak Settings → Logs → Backend, kemudian cuba lagi.",
     "transcription_pipe_lost": "Bahagian belakang kehilangan paip outputnya ke aplikasi semasa mentranskripsikan (paip rosak). Mula semula VoiceStudio dan cuba lagi.",
     "reference_transcript_required": "Klip rujukan suara ini tiada transkripsi, yang memerlukan enjin ini untuk mengklonkannya. Tambah transkripsi ke profil suara, atau pasang model percakapan-ke-teks supaya ia boleh ditranskripsikan secara automatik.",
     "gpu_oom": "GPU kehabisan memori. Tutup aplikasi GPUberat lain atau muatkan model, kemudian cuba lagi. Anda juga boleh pilih CPU dalam Tetapan → Prestasi & Peranti atau pilih enjin TTS yang lebih kecil.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Peranti pemprosesan",
     "compute_device_env_pinned": "Dipinjam oleh pembolehubah persekitaran OMNIVOICE_DEVICE",
     "perf_title": "Prestasi",
+    "omnivoice_runner_title": "Pelari OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: lebih pantas pada Apple Silicon, mengendalikan beberapa permintaan serentak.",
+    "omnivoice_runner_load_failed": "Tetapan pelari OmniVoice tidak dapat dibaca.",
+    "omnivoice_runner_save_failed": "Pelari OmniVoice tidak dapat disimpan.",
+    "omnivoice_runner_fallback_not_installed": "Model MLX belum dipasang: menggunakan PyTorch. Tetapan → Model: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "MLX gagal dimuatkan: menggunakan PyTorch. Pilih MLX sekali lagi untuk mencuba semula.",
     "generate_timeout_cpu_note": "Digunakan bila penjanaan berjalan pada CPU. Sebaik sahaja disimpan di sini, ini sentiasa memerintah penjanaan keluarga CPU- bebas dari bajet dipercepat di atas.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Lumpuhkan torch.compile",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Tepek baris terjemahan untuk semak dengan slot masanya.",
     "changer": "Penukar suara",
     "cleanup": "Pembersihan audio",
+    "remove_mains_hum": "Buang dengung elektrik (50/60 Hz)",
     "cleanup_desc": "Kurangkan hingar dan ratakan kelantangan pertuturan.",
     "converter": "Penukar audio",
     "separate": "Pemisah vokal",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Vokal, dram, bes dan alat muzik lain",
     "separate_desc": "Pisahkan vokal dan muzik ke dalam dua fail WAV.",
     "split": "Pisahkan",
     "compare_desc": "Dengar teks yang sama dalam dua suara.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Kunci identiti suara"
   },
   "stories": {
+    "probeFailed": "FFprobe tidak ada. Muat turun atau baiki ia dalam alat Audio, kemudian cuba lagi.",
+    "soundtrack": "Runut bunyi",
+    "backgroundMusic": "Muzik latar",
+    "suggestEffects": "Cadangkan kesan bunyi",
+    "noSoundCues": "Tiada petunjuk bunyi ditemui.",
+    "addEffect": "Tambah kesan",
+    "cueTime": "Masa (s)",
     "title": "Penyunting cerita",
     "subtitle": "Buku audio trek-berbilang dengan suara per-karakter",
     "cast": "Pemilihan suara",
@@ -2233,6 +2254,10 @@
     "nextLine": "Baris seterusnya (↓)"
   },
   "audiobook": {
+    "check_narration": "Semak narasi",
+    "retry_mismatch": "Rakam semula baris yang tidak sepadan sekali",
+    "retaken": "Dirakam semula",
+    "skipped": "Dilangkau",
     "cast": "Pemilihan suara",
     "cast_hint": "Peta setiap [voice:NAME] dalam skrip anda kepada suara.",
     "cast_empty": "Tambah tag [voice:NAME] ke skrip anda untuk mencipta suara berbilang.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Padankan jangka masa sumber",
     "match_duration_hint": "Regang masa ambil yang ditukar (picit dijaga) untuk mendarat dekat panjang klip sumber.",
     "keep_delivery": "Simpan penghantaran saya",
+    "output_device": "Peranti output",
+    "keep_mic_when_hidden": "Biarkan mikrofon aktif ketika tetingkap disembunyikan (untuk kabel maya)",
+    "virtual_mic_hint": "Untuk panggilan, pilih input kabel maya yang dipasang di sini dan outputnya dalam apl lain. Pertuturan tertunda dan frasa mungkin dilangkau.",
+    "output_routing_unavailable": "Peranti audio yang dipilih tidak tersedia.",
+    "singing": "Penukaran suara nyanyian (RVC)",
+    "singing_timeout": "Penukaran suara nyanyian tamat masa. Tunggu sebelum mencuba lagi atau gunakan rakaman yang lebih pendek.",
+    "singing_setup_error": "Semak pemasangan RVC, fail model dan tetapan persekitaran.",
+    "singing_invalid_recording": "Pilih rakaman audio yang boleh dibaca dengan nyanyian yang boleh didengar.",
+    "singing_recording_too_long": "Tukar rakaman nyanyian dalam bahagian berdurasi maksimum 10 minit.",
+    "singing_hint": "Gunakan vokal terasing. Menukar kepada suara terlatih dalam OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Gunakan fon kepala. Bunyi sedikit tertunda.",
     "keep_delivery_hint": "Ubah hanya suara. Tempoh, jeda dan intonasi anda tetap seperti direkodkan. Mati: klip ditranskripsi dan diucapkan semula.",
     "keep_delivery_engine_required": "Jaga keperluan penghantaran saya CosyVoice 3.",
     "keep_delivery_no_voices": "Tiada suara mempunyai rakaman untuk ditukarkan. Klon suara dari rakaman, atau matikan Kekalkan penghantaran saya.",
@@ -3787,6 +3823,7 @@
     "unknown": "Periksaan perkakasan tidak tersedia",
     "priority": "Kualiti suara pertama. Alat lain berkongsi memori yang tinggal.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU bentangan",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Sesuai dikira, dengan ruang untuk sistem. Guna model yang dipasang, serasi bahasa; muat pada penggunaan.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Asal"
   },
   "music": {
+    "extend": "Panjangkan trek",
+    "remix": "Adun semula trek",
+    "added_duration": "Tempoh tambahan: {{seconds}} s",
     "strip": "Buang lirik dan semua metadata lagu",
     "singer": "Penyanyi",
     "personality": "Personaliti",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Gambar tinggi",
     "layout_script": "Skrip pertama",
     "layout_picture": "Gambar pertama"
+  },
+  "dubTracks": {
+    "original": "Suara asal",
+    "dubbed": "Suara alih suara",
+    "background": "Latar",
+    "solo": "Solo",
+    "no_voice": "Suara belum dipisahkan",
+    "no_dub": "Belum dijana",
+    "no_background": "Tiada latar berasingan",
+    "other_timing": "Pemasaan berbeza",
+    "preview_plays": "Memainkan pratonton: satu trek tidak tersedia.",
+    "listen_only": "Untuk didengar sahaja. Eksport tidak berubah."
   }
 }

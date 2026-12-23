@@ -4,6 +4,21 @@
 
 [Compact laptop layout](dubbing/workspace-laptop.webp)
 
+## Check generated dialogue
+
+In the timing panel, expand **Advanced** and enable **Retake mismatched lines once**.
+Freshly synthesized lines run individually through the [local speech checks](audio-quality.md#check-a-generated-take)
+before mastering. Automatic casts are checked against the assigned speaker’s shared
+reference, including comparisons against available references among the first
+32 source speakers. The
+first take keeps its line-specific reference. A mismatched line gets one retry
+with the assigned speaker’s shared reference. Explicit source slices and manually
+bound reference clips retain their chosen identity. Only lines with a voice
+reference can be retried. A retry cannot introduce or worsen slot overflow.
+If you change a cue’s duration before resuming a checked render, VoiceStudio
+reviews a fresh take for that window. Reused audio stays unchanged and does
+not count toward the completion score. Checking can increase render time.
+
 ## Start a dub
 
 Open **Dubbing**. The title bar shows the current project beside the page name.
@@ -665,6 +680,35 @@ Below 40rem of workspace width, Dubbing stacks its controls above the editor wit
 Global speed/quality changes preserve explicit Dubbing production steps, including settings restored from projects. Unset steps continue to follow the backend's current preset.
 
 NLLB resolves explicit FLORES language/script codes, unambiguous ISO-639-3 codes and common short aliases, including Traditional Chinese. Unsupported or script-ambiguous source, target or per-segment languages are rejected before model loading instead of silently translating to English.
+
+### Track lanes
+
+**Tracks** in the Segment timeline's header adds three lanes under the lines,
+scrolling and zooming with them. The choice is remembered on this device.
+
+| Lane | What it plays | When it is empty |
+| --- | --- | --- |
+| Original voice | The voice separated from the source | The source was not separated |
+| Dubbed voice | The generated voice track of the previewed (or edited) language, one clip per line | That language has not been generated |
+| Background | The separated music and effects | The source was not separated |
+
+Switching Tracks on sounds like the preview did just before: previewing a dub
+starts with **Original voice** muted, previewing **Original** starts with
+**Dubbed voice** muted, and **Background** is muted when the dub preview leaves
+it out. The mix follows a preview switch until you change it.
+
+Once every lane has loaded, the lanes replace the preview's sound and follow its
+play, pause, seek and speed. The preview's own mute and volume control stays
+yours and applies to all lanes. If a lane that should be heard is unavailable,
+the preview keeps playing instead; you can still unmute the other voice to hear
+it over the preview. Each lane has mute and solo. This is listening only:
+exports are not changed. Click a clip to select its line; double-click it, or
+press Enter, to play that line. Arrow keys, Home and End move between clips.
+
+Clips cannot be dragged: a clip is where the rendered speech is, so change a
+line's timing on the line track above and regenerate. A dub that retimes the
+video has a different length from the source, so its lane and the source lanes
+play separately: pick the language or **Original** above the picture.
 
 ### Speech integrity and timing
 

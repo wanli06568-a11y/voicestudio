@@ -32,6 +32,7 @@
     "tip": "Tipp: alakítsa a szállítást az alábbi érzelmekkel, és adjon hozzá reakciókat, például nevetéseket vagy sóhajtásokat a szkriptbe a Beszúrásból."
   },
   "cloneQuality": {
+    "initialisms": "Gyakori rövidítések betűzése",
     "title": "Hangminőség",
     "size": "Körülbelül {{size}} MB percenként; motortól függően változik.",
     "hint16": "Jó hallgatásra és megosztásra.",
@@ -500,6 +501,7 @@
     "selfTestUnreachable": "Ellenőrizd, hogy a VoiceStudio még mindig fut-e, majd próbáld újra."
   },
   "clone": {
+    "blend_voices": "Hangok keverése",
     "title": "Hangklónozás",
     "text_label": "Szövegkönyv",
     "paste": "Beillesztés",
@@ -728,6 +730,7 @@
     "no_audio_track": "Ez a fájl nem tartalmaz hangsávot, így nincs beszéd, amelyet átírni, szinkronizálni vagy klónozni lehet.Válasszon egy hangot tartalmazó videó- vagy hangfájlt.",
     "source_language_required": "A beszédfelismerő nem jelentette, hogy milyen nyelven beszélnek a videóban, így itt nem lehet lefordítani. Nyissa meg a videót a Szinkronizálás alkalmazásban, és válassza ki a forrásnyelvet, vagy válasszon egy olyan beszédfelismerő modellt, amely felismeri a nyelvet.",
     "transcription_media_tool": "Transcription needs ffmpeg, amelyet VoiceStudio nem talált vagy nem futtatott. Nyissa meg a Beállítások → Hangeszközök menüpontot, és használja a Letöltés/javítás lehetőséget, vagy telepítse az ffmpeg-et (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: a csomagkezelő), majd indítsa újra a VoiceStudio-t. A FFMPEG_PATH-et egy ffmpeg binárisra is mutathatjuk.",
+    "backend_connection_lost": "Megszakadt a kapcsolat a VoiceStudio háttérrendszerével: leállt, újraindult vagy még nem fut. Nézze meg a Settings → Logs → Backend oldalt, majd próbálja újra.",
     "transcription_pipe_lost": "A backend elvesztette a kimeneti csövet az alkalmazáshoz az átírás közben (törött cső). Indítsa újra VoiceStudio és próbálja újra.",
     "reference_transcript_required": "A hang referencia klipje nem tartalmaz átiratot, amire a motornak szüksége van a klónozáshoz. Adja hozzá az átiratot a hangprofilhoz, vagy telepítsen egy beszéd-szöveg modellt, hogy automatikusan átiratozható legyen.",
     "gpu_oom": "A GPU memória elfogyott, zárja be a többi GPUnagy teljesítményű alkalmazást vagy töltse le a modelleket, majd próbálja újra. A Beállítások → Teljesítmény és eszköz menüpontban kiválaszthatja a CPU lehetőséget, vagy kiválasztahat egy kisebb TTS motort.",
@@ -1633,6 +1636,14 @@
     "compute_device_title": "Feldolgozó eszköz",
     "compute_device_env_pinned": "A OMNIVOICE_DEVICE környezeti változó által rögzített",
     "perf_title": "Teljesítmény",
+    "omnivoice_runner_title": "OmniVoice futtató",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: gyorsabb Apple Siliconon, egyszerre több kérést is kezel.",
+    "omnivoice_runner_load_failed": "Az OmniVoice futtató beállítása nem olvasható.",
+    "omnivoice_runner_save_failed": "Az OmniVoice futtató nem menthető.",
+    "omnivoice_runner_fallback_not_installed": "Az MLX modell nincs telepítve: PyTorch fut. Beállítások → Modellek: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "Az MLX nem töltődött be: PyTorch fut. Az újrapróbáláshoz válaszd ismét az MLX-et.",
     "generate_timeout_cpu_note": "Ha a generáció a CPU-en fut, akkor használjuk. Ha egyszer elmentjük, akkor ez mindig irányítja a CPU-család generációt — függetlenül a fent említett gyorsított költségvetéstől.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "A torch.compile letiltása",
@@ -1987,9 +1998,12 @@
     "placeholder_rate_fit": "Illessze be a lefordított sort, hogy ellenőrizze az időzónáját.",
     "changer": "Hangváltó",
     "cleanup": "Hangtisztítás",
+    "remove_mains_hum": "Hálózati búgás eltávolítása (50/60 Hz)",
     "cleanup_desc": "Csökkentse a zajt és egyenlítse ki a beszéd hangerejét.",
     "converter": "Hangkonverter",
     "separate": "Ének leválasztása",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Ének, dob, basszus és egyéb hangszerek",
     "separate_desc": "Bontsa az éneket és a zenét két WAV-fájlra.",
     "split": "Szétválasztás",
     "compare_desc": "Hallgassa meg ugyanazt a szöveget két hangon.",
@@ -2063,6 +2077,13 @@
     "lock_identity": "Hangidentitás zárolása"
   },
   "stories": {
+    "probeFailed": "Az FFprobe nem érhető el. Töltse le vagy javítsa meg a Hangeszközök alkalmazásban, majd próbálkozzon újra.",
+    "soundtrack": "Hangsáv",
+    "backgroundMusic": "Háttérzene",
+    "suggestEffects": "Hangeffektusok javaslata",
+    "noSoundCues": "Nem találhatók hangjelzések.",
+    "addEffect": "Effektus hozzáadása",
+    "cueTime": "Idő (mp)",
     "title": "Történetszerkesztő",
     "subtitle": "Többsávos hangoskönyv karakterenkénti hangokkal",
     "cast": "Szereposztás",
@@ -2233,6 +2254,10 @@
     "nextLine": "Következő sor (↓)"
   },
   "audiobook": {
+    "check_narration": "Narráció ellenőrzése",
+    "retry_mismatch": "Eltérő sorok egyszeri újrafelvétele",
+    "retaken": "Újra felvéve",
+    "skipped": "Kihagyva",
     "cast": "Szereposztás",
     "cast_hint": "A forgatókönyvedben mindegyik [voice:NAME]-et rendeld hozzá egy hanghoz.",
     "cast_empty": "Adjon hozzá [voice:NAME] címkét a forgatókönyvéhez, hogy több hangot is játszhasson.",
@@ -3003,6 +3028,17 @@
     "match_duration": "Egyezés forrás időtartama",
     "match_duration_hint": "A konvertált felvétel időnyújtása (hangszín megőrzésével) a forrásklip hosszához közeli értékre.",
     "keep_delivery": "Tartsa meg a szállításomat",
+    "output_device": "Kimeneti eszköz",
+    "keep_mic_when_hidden": "A mikrofon maradjon aktív rejtett ablaknál (virtuális kábelhez)",
+    "virtual_mic_hint": "Hívásokhoz válassza itt a telepített virtuális kábel bemenetét, a másik alkalmazásban pedig a kimenetét. A beszéd késik, és egyes mondatok kimaradhatnak.",
+    "output_routing_unavailable": "A kiválasztott hangeszköz nem érhető el.",
+    "singing": "Énekhang átalakítása (RVC)",
+    "singing_timeout": "Az énekhang átalakítása túllépte az időkorlátot. Várjon az újrapróbálkozással, vagy használjon rövidebb felvételt.",
+    "singing_setup_error": "Ellenőrizd az RVC telepítését, a modellfájlokat és a környezeti beállításokat.",
+    "singing_invalid_recording": "Válassz olvasható hangfelvételt, amelyen hallható az ének.",
+    "singing_recording_too_long": "Az énekfelvételeket legfeljebb 10 perces részekben alakítsd át.",
+    "singing_hint": "Használjon izolált éneksávot. Az OMNIVOICE_RVC_MODEL betanított hangjára alakít át.",
+    "mic_preview_hint": "Használj fejhallgatót. A hang kissé késik.",
     "keep_delivery_hint": "Csak a hangját módosíthatja, az időzítés, a szünetek és az intonáció ugyanúgy marad, mint a felvételen. Ki: A klip átírásra és újrahangzásra kerül.",
     "keep_delivery_engine_required": "Szállítási igényeim megőrzése CosyVoice 3.",
     "keep_delivery_no_voices": "A hangnak nincs konvertálható felvétele. Klónozhat hangot egy felvételből, vagy kikapcsolhatja a Megtartom a kézbesítést funkciót.",
@@ -3787,6 +3823,7 @@
     "unknown": "Hardver ellenőrzés nem elérhető",
     "priority": "A hangminőség az első. Más eszközök megosztják a fennmaradó memóriát.",
     "specs": "{{ram}} GB RAM · {{cores}} CPU témák",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Becsült illeszkedés, a rendszer számára elegendő hellyel. Telepített, nyelvileg kompatibilis modelleket használ; használat közben terhel.",
     "reason": {
@@ -4755,6 +4792,9 @@
     "res_original": "Eredeti"
   },
   "music": {
+    "extend": "Szám meghosszabbítása",
+    "remix": "Szám remixelése",
+    "added_duration": "Hozzáadott időtartam: {{seconds}} mp",
     "strip": "Dalszöveg és az összes metaadat eltávolítása",
     "singer": "Énekes",
     "personality": "Személyiség",
@@ -4896,5 +4936,17 @@
     "layout_portrait": "Magas kép",
     "layout_script": "Elsőként a szkript",
     "layout_picture": "Kép először"
+  },
+  "dubTracks": {
+    "original": "Eredeti hang",
+    "dubbed": "Szinkronhang",
+    "background": "Háttér",
+    "solo": "Szóló",
+    "no_voice": "A hang nincs leválasztva",
+    "no_dub": "Még nincs legenerálva",
+    "no_background": "Nincs leválasztott háttér",
+    "other_timing": "Eltérő időzítés",
+    "preview_plays": "Az előnézet szól: egy sáv nem érhető el.",
+    "listen_only": "Csak meghallgatásra. Az export nem változik."
   }
 }

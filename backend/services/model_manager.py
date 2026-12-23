@@ -97,6 +97,8 @@ def _lazy_omnivoice():
 
 
 from core.config import IDLE_TIMEOUT_SECONDS, CPU_POOL_WORKERS
+from services import hub_kernels
+from services import windows_load_retry
 from core.generate_budget import (
     automatic_cpu_ceiling_s,
     cpu_auto_budget_s,
@@ -162,8 +164,34 @@ class _GuardedCpuPool(ThreadPoolExecutor):
         return super().submit(_guard_stopiteration(fn), *args, **kwargs)
 
 
+class _RvcPool(_GuardedCpuPool):
+    """Never queue audio behind a busy engine, even after a caller times out."""
+
+    def __init__(self):
+        super().__init__(max_workers=1, thread_name_prefix="rvc")
+        self._slot = threading.Lock()
+
+    def submit(self, fn, /, *args, **kwargs):
+        # Cancelling a queued Future leaves its closure (and all the samples)
+        # in ThreadPoolExecutor's queue until the stalled worker returns.
+        if not self._slot.acquire(blocking=False):
+            raise GpuPoolBusyError("RVC is still processing another recording.")
+        try:
+            job = super().submit(fn, *args, **kwargs)
+        except BaseException:
+            self._slot.release()
+            raise
+        # Only the underlying worker's completion or a pre-start cancellation
+        # frees the slot. Cancelling an asyncio waiter cannot release it.
+        job.add_done_callback(lambda _: self._slot.release())
+        return job
+
+
 _gpu_pool_singleton: "_ResilientGpuPool | None" = None
 _cpu_pool = _GuardedCpuPool(max_workers=CPU_POOL_WORKERS)
+# One mutable CPU engine serves singing and dubbing. A stalled conversion
+# must never occupy a worker needed for transcription in either shared pool.
+_rvc_pool = _RvcPool()
 
 
 def _workers_for_free_vram(free_gb: float) -> int:
@@ -603,6 +631,8 @@ class GpuPoolBusyError(TimeoutError):
     and scripted clients can back off instead of hammering a busy backend.
     """
 
+    diagnostic_expected = True  # saturation, not a fault
+
     def __init__(self, message: str, *, retry_after: float = 30.0):
         super().__init__(message)
         self.retry_after = max(1, int(round(retry_after)))
@@ -957,6 +987,9 @@ async def run_on_gpu_pool_guarded(fn, *, what: str = "GPU job",
         # First thing the worker does: tell the awaiting coroutine the
         # execution clock may start. call_soon_threadsafe is the only
         # loop-safe way to touch an asyncio primitive from a pool thread.
+        # Work outside a guarded job reports progress too and never clears it, so
+        # drop what this ident inherited before the waiter can read it.
+        _MODEL_LOAD_ACTIVITY.pop(threading.get_ident(), None)
         _ident_box["ident"] = threading.get_ident()
         _EXECUTION_CLOCK_PAUSES[threading.get_ident()] = [0.0, None]
         # Job-scoped, not thread-scoped: a later job reusing this worker must
@@ -2987,13 +3020,25 @@ def _load_model_sync():
             logger.info("PyTorch Whisper preload skipped; ASR will load on demand.")
         _preflight_truncated_weights(checkpoint)
 
-        def _load():
-            return VoiceStudio.from_pretrained(
+        def _load_once():
+            # A retry waits first, and shutdown may have begun meanwhile.
+            if _shutting_down.is_set():
+                raise ModelLoadInterruptedByShutdown("model load skipped: backend shutting down")
+            loaded = VoiceStudio.from_pretrained(
                 checkpoint, device_map=device,
                 dtype=getattr(torch, tts_dtype_name(device)), load_asr=False,
                 tokenizer_fallback_guard=_guard_tokenizer_fallback,
                 **load_options,
             )
+            hub_kernels.bind(loaded)  # no-op without USE_HUB_KERNELS=1
+            return loaded
+
+        def _reclaim_for_retry(exc: BaseException) -> None:
+            release_after_oom(exc)  # drops the failed attempt's partial weights
+            _release_idle_tts_memory("load")
+
+        def _load():
+            return windows_load_retry.load_with_retry(_load_once, reclaim=_reclaim_for_retry)
 
         def _recover_corrupt_weights(exc: BaseException):
             """Re-fetch weights that are on disk but unparseable (#1406).
@@ -3048,6 +3093,8 @@ def _load_model_sync():
             _set_loading("loading_weights", f"Loading TTS weights on {device}…")
             try:
                 return _load()
+            except ModelLoadInterruptedByShutdown:
+                raise  # its context is the damaged file, which is not why it stopped
             except Exception as exc2:
                 if not _is_corrupt_weights_error(exc2):
                     raise
@@ -3897,7 +3944,9 @@ async def preload_model():
     try:
         from services.tts_backend import active_backend_id
 
-        if active_backend_id() != "omnivoice":
+        from services.omnivoice_runner import effective_engine_id
+
+        if effective_engine_id(active_backend_id()) != "omnivoice":
             logger.info("Native TTS preload skipped: another TTS engine is selected.")
             return
     except Exception:  # noqa: BLE001 -- optional warm-up must not guess an engine
@@ -4994,9 +5043,12 @@ def _relocate_shared_model(m, device: str) -> None:
     caller holds exclusive placement. Raises on a failed move."""
     if str(device).split(":", 1)[0] == "cpu":
         _suspend_flashinfer(m)
+    if str(device).split(":", 1)[0] != "cuda":
+        hub_kernels.release(m)  # plain layers before the weights leave CUDA
     m.to(device)
     free_vram()
     if str(device).split(":", 1)[0] == "cuda":
+        hub_kernels.bind(m)
         _resume_flashinfer(m)
 
 
@@ -5395,6 +5447,7 @@ def _local_route_is_cpu(engine_id: "str | None" = None) -> bool:
         from services.engine_routing import runtime_compute_profile
         from services.tts_backend import active_backend_id, get_backend_class
 
+        # runner-agnostic on purpose: advisory device lookup; generation routes map it with effective_engine_id().
         cls = get_backend_class(engine_id or active_backend_id())
         profile = runtime_compute_profile(cls, caps)
         family = profile["effective_device"]

@@ -32,6 +32,7 @@
     "tip": "Wskazówka: kształtuj interpretację za pomocą przycisku Emocje poniżej i dodawaj reakcje, takie jak śmiech czy westchnienie, przez Wstaw w skrypcie."
   },
   "cloneQuality": {
+    "initialisms": "Literuj popularne skróty",
     "title": "Jakość dźwięku",
     "size": "Około {{size}} MB na minutę; zależy od silnika.",
     "hint16": "Do słuchania i udostępniania.",
@@ -582,6 +583,7 @@
     "working": "Przetwarzanie…"
   },
   "clone": {
+    "blend_voices": "Mieszaj głosy",
     "text_label": "Tekst",
     "paste": "Wklej",
     "paste_failed": "Dostęp do schowka został zablokowany. Wklej bezpośrednio do pola tekstowego za pomocą klawiatury.",
@@ -1364,6 +1366,14 @@
     "compute_device_title": "Urządzenie obliczeniowe",
     "compute_device_env_pinned": "Przypięte przez zmienną środowiskową OMNIVOICE_DEVICE",
     "perf_title": "Wydajność",
+    "omnivoice_runner_title": "Silnik OmniVoice",
+    "omnivoice_runner_pytorch": "OmniVoice (PyTorch)",
+    "omnivoice_runner_mlx": "OmniVoice MLX",
+    "omnivoice_runner_help": "MLX: szybszy na Apple Silicon, obsługuje kilka żądań naraz.",
+    "omnivoice_runner_load_failed": "Nie udało się odczytać ustawienia silnika OmniVoice.",
+    "omnivoice_runner_save_failed": "Nie udało się zapisać silnika OmniVoice.",
+    "omnivoice_runner_fallback_not_installed": "Model MLX nie jest zainstalowany: używany jest PyTorch. Ustawienia → Modele: OmniVoice MLX",
+    "omnivoice_runner_fallback_load_failed": "Nie udało się załadować MLX: używany jest PyTorch. Wybierz MLX ponownie, aby spróbować jeszcze raz.",
     "generate_timeout_cpu_note": "Używany, gdy generowanie działa na CPU. Po zapisaniu tutaj ta wartość zawsze rządzi generowaniem na CPU — niezależnie od przyspieszonego budżetu powyżej.",
     "device_family_rocm": "AMD GPU (ROCm)",
     "perf_torch_compile": "Użyj trybu eager",
@@ -1795,9 +1805,12 @@
     "placeholder_rate_fit": "Wklej przetłumaczony wiersz, aby porównać go z przedziałem czasu.",
     "changer": "Zmiana głosu",
     "cleanup": "Oczyszczanie dźwięku",
+    "remove_mains_hum": "Usuń przydźwięk sieciowy (50/60 Hz)",
     "cleanup_desc": "Ogranicz szum i wyrównaj głośność mowy.",
     "converter": "Konwerter audio",
     "separate": "Separacja wokalu",
+    "stem_format": "{{tracks}} × WAV",
+    "separate_four_desc": "Wokal, perkusja, bas i inne instrumenty",
     "separate_desc": "Rozdziel wokal i muzykę na dwa pliki WAV.",
     "split": "Rozdziel",
     "compare_desc": "Posłuchaj tego samego tekstu w dwóch głosach.",
@@ -1884,6 +1897,13 @@
     "not_found_body": "Ten adres nie pasuje do żadnej strony w VoiceStudio."
   },
   "stories": {
+    "probeFailed": "FFprobe jest niedostępny. Pobierz lub napraw go w Narzędziach audio i spróbuj ponownie.",
+    "soundtrack": "Ścieżka dźwiękowa",
+    "backgroundMusic": "Muzyka w tle",
+    "suggestEffects": "Zaproponuj efekty dźwiękowe",
+    "noSoundCues": "Nie znaleziono wskazówek dźwiękowych.",
+    "addEffect": "Dodaj efekt",
+    "cueTime": "Czas (s)",
     "title": "Redaktor opowiadań",
     "subtitle": "Wielościeżkowy audiobook z głosami poszczególnych postaci",
     "cast": "Obsada",
@@ -2056,6 +2076,10 @@
     "nextLine": "Następny wiersz (↓)"
   },
   "audiobook": {
+    "check_narration": "Sprawdź narrację",
+    "retry_mismatch": "Nagraj ponownie raz niezgodne wiersze",
+    "retaken": "Nagrane ponownie",
+    "skipped": "Pominięte",
     "cast": "Obsada",
     "cast_hint": "Przypisz głos do każdego [voice:NAME] w scenariuszu.",
     "cast_empty": "Dodaj znaczniki [voice:NAME] do scenariusza, aby przypisać wiele głosów.",
@@ -2945,6 +2969,17 @@
     "match_duration": "Dopasuj do długości źródła",
     "match_duration_hint": "Rozciąga wynik w czasie (z zachowaniem wysokości dźwięku), aby zbliżyć go do długości klipu źródłowego.",
     "keep_delivery": "Zachowaj moje wykonanie",
+    "output_device": "Urządzenie wyjściowe",
+    "keep_mic_when_hidden": "Pozostaw mikrofon aktywny po ukryciu okna (dla kabla wirtualnego)",
+    "virtual_mic_hint": "Do rozmów wybierz tutaj wejście zainstalowanego kabla wirtualnego, a w drugiej aplikacji jego wyjście. Mowa jest opóźniona, a frazy mogą zostać pominięte.",
+    "output_routing_unavailable": "Wybrane urządzenie audio jest niedostępne.",
+    "singing": "Konwersja głosu śpiewanego (RVC)",
+    "singing_timeout": "Upłynął limit czasu konwersji głosu śpiewanego. Poczekaj przed ponowną próbą lub użyj krótszego nagrania.",
+    "singing_setup_error": "Sprawdź instalację RVC, pliki modelu i ustawienia środowiska.",
+    "singing_invalid_recording": "Wybierz czytelne nagranie audio ze słyszalnym śpiewem.",
+    "singing_recording_too_long": "Konwertuj nagrania śpiewu w częściach trwających do 10 minut.",
+    "singing_hint": "Użyj odizolowanego wokalu. Konwertuje na wytrenowany głos w OMNIVOICE_RVC_MODEL.",
+    "mic_preview_hint": "Użyj słuchawek. Dźwięk jest nieco opóźniony.",
     "keep_delivery_hint": "Zmienia się tylko głos. Tempo, pauzy i intonacja zostają jak w nagraniu. Wyłączone: klip jest transkrybowany i czytany od nowa.",
     "keep_delivery_engine_required": "„Zachowaj moje wykonanie” wymaga CosyVoice 3.",
     "keep_delivery_no_voices": "Żaden głos nie ma nagrania, na które można przekonwertować. Sklonuj głos z nagrania lub wyłącz Zachowaj moje wykonanie.",
@@ -3304,6 +3339,7 @@
     "no_audio_track": "Ten plik nie ma ścieżki dźwiękowej, więc nie ma mowy do transkrypcji, dubbingu ani klonowania. Wybierz plik wideo lub audio zawierający dźwięk.",
     "source_language_required": "Rozpoznawanie mowy nie podało, w jakim języku mówi się w tym filmie, więc nie można go tu przetłumaczyć. Otwórz film w Dubbingu i wybierz język źródłowy albo wybierz model rozpoznawania mowy, który wykrywa język.",
     "transcription_media_tool": "Transkrypcja wymaga ffmpeg, którego VoiceStudio nie mogło znaleźć lub uruchomić. Otwórz Ustawienia → Narzędzia audio i użyj Pobierz/Napraw albo zainstaluj ffmpeg (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg; Linux: menedżer pakietów) i uruchom VoiceStudio ponownie. Możesz też wskazać plik ffmpeg w FFMPEG_PATH.",
+    "backend_connection_lost": "Utracono połączenie z backendem VoiceStudio: został zatrzymany, uruchomiony ponownie lub jeszcze nie działa. Sprawdź Settings → Logs → Backend i spróbuj ponownie.",
     "transcription_pipe_lost": "Backend utracił kanał wyjściowy do aplikacji podczas transkrypcji (broken pipe). Uruchom VoiceStudio ponownie i spróbuj jeszcze raz.",
     "reference_transcript_required": "Klip referencyjny tego głosu nie ma transkrypcji, której ten silnik potrzebuje do sklonowania głosu. Dodaj transkrypcję do profilu głosu lub zainstaluj model rozpoznawania mowy, aby transkrybować ją automatycznie.",
     "gpu_oom": "Procesorowi graficznemu zabrakło pamięci. Zamknij inne aplikacje mocno obciążające GPU lub wyładuj modele, a potem spróbuj ponownie. Możesz też wybrać CPU w Ustawienia → Wydajność i urządzenie albo mniejszy silnik TTS.",
@@ -3837,6 +3873,7 @@
     "unknown": "Sprawdzanie sprzętu niedostępne",
     "priority": "Jakość głosu ma priorytet. Pozostałe narzędzia dzielą pozostałą pamięć.",
     "specs": "{{ram}} GB RAM · {{cores}} wątków CPU",
+    "ram": "{{ram}} GB RAM",
     "vram": "{{memory}} GB VRAM",
     "estimate": "Szacunek z rezerwą dla systemu. Używa zainstalowanych modeli obsługujących język; ładuje je w razie potrzeby.",
     "reason": {
@@ -4807,6 +4844,9 @@
     "res_original": "Oryginalna"
   },
   "music": {
+    "extend": "Przedłuż utwór",
+    "remix": "Zremiksuj utwór",
+    "added_duration": "Dodany czas: {{seconds}} s",
     "strip": "Usuń tekst i wszystkie metadane utworu",
     "singer": "Wokalista",
     "personality": "Osobowość",
@@ -4952,5 +4992,17 @@
     "layout_portrait": "Wysoki obraz",
     "layout_script": "Najpierw skrypt",
     "layout_picture": "Najpierw obraz"
+  },
+  "dubTracks": {
+    "original": "Głos oryginalny",
+    "dubbed": "Głos dubbingu",
+    "background": "Tło",
+    "solo": "Solo",
+    "no_voice": "Głos nierozdzielony",
+    "no_dub": "Jeszcze nie wygenerowano",
+    "no_background": "Brak oddzielonego tła",
+    "other_timing": "Inne taktowanie",
+    "preview_plays": "Gra podgląd: jedna ścieżka jest niedostępna.",
+    "listen_only": "Tylko do odsłuchu. Eksport się nie zmienia."
   }
 }

@@ -84,6 +84,13 @@ _TRANSCRIBE_RUNS: dict[str, object] = {}
 _ABORT_TIMES: dict[str, float] = {}
 
 
+def _preload_pytorch_tts_asr() -> bool:
+    """Opt-in PyTorch TTS preload for the ASR harvest; never under the MLX runner."""
+    from services.omnivoice_runner import MLX_ENGINE_ID, effective_engine_id
+
+    return should_preload_tts_asr() and effective_engine_id("omnivoice") != MLX_ENGINE_ID
+
+
 def _clear_stale_abort(job_id: str, job: dict, started: float) -> None:
     """Drop the `aborted` a cancelled earlier pass left, not a newer Stop.
 
@@ -2098,7 +2105,7 @@ async def dub_transcribe_stream(
             # Every dub paid load → unload → reload for an attribute that was always
             # None. Load it only when there is actually something to harvest.
             _model = None
-            if should_preload_tts_asr() and preflight_error is None:
+            if _preload_pytorch_tts_asr() and preflight_error is None:
                 # Guard the model load: if it raises, the SSE stream would otherwise die
                 # before emitting any event, and the UI shows a misleading generic
                 # "stream dropped" message instead of the real cause (issue #255).
@@ -2280,15 +2287,19 @@ async def dub_transcribe_stream(
             async for ping in _ping_while(audio_work):
                 yield ping
             audio_np, sr = audio_work.result()
-        except ASRTimeoutError:
+        except ASRTimeoutError as exc:
+            from core import diagnostic_reports
             from core.public_errors import stream_failure
-            yield _sse_event("error", stream_failure("transcription_timeout"))
+            yield _sse_event("error", {**stream_failure("transcription_timeout"),
+                                       **diagnostic_reports.handled_fields(exc)})
             yield _sse_event("done", {})
             return
-        except Exception:
+        except Exception as exc:
             # Terminal error → always emit `done` (see preflight note, #578).
+            from core import diagnostic_reports
             from core.public_errors import stream_failure
-            yield _sse_event("error", stream_failure("transcription_failed"))
+            yield _sse_event("error", {**stream_failure("transcription_failed"),
+                                       **diagnostic_reports.handled_fields(exc)})
             yield _sse_event("done", {})
             return
 
@@ -2319,6 +2330,7 @@ async def dub_transcribe_stream(
         next_seg_id = 0
         chunk_errors: list[str] = []
         chunk_error_codes: list[str] = []
+        chunk_handled: dict = {}
         # Speaker turns from an ASR backend that diarizes inline (FunASR cam++).
         # When present, _diarize() uses them and skips pyannote (Phase 2, #182).
         asr_speaker_turns: list[dict] = []
@@ -2412,7 +2424,9 @@ async def dub_transcribe_stream(
                     yield _sse_event("ping", {})
                 try:
                     part = task.result()
-                except ASRTimeoutError:
+                except ASRTimeoutError as exc:
+                    from core import diagnostic_reports
+                    chunk_handled.update(diagnostic_reports.handled_fields(exc))
                     # Python cannot kill an in-process native transcribe. Do
                     # not swap pools and retry over the still-running call:
                     # concurrent whisperx/CTranslate2 access caused the native
@@ -2534,7 +2548,7 @@ async def dub_transcribe_stream(
             payload = {"detail": detail, "retryable": True}
             if chunk_error_codes:
                 payload["code"] = chunk_error_codes[0]
-            yield _sse_event("error", payload)
+            yield _sse_event("error", {**payload, **chunk_handled})
             yield _sse_event("done", {})
             return
 
@@ -3120,7 +3134,9 @@ async def dub_transcribe_stream(
         except Exception as exc:  # noqa: BLE001 — last-resort stream finalizer
             logger.error("Transcription stream failed unexpectedly (class=%s)", type(exc).__name__)
             from core.public_errors import stream_failure, transcription_failure_code
-            yield _sse_event("error", stream_failure(transcription_failure_code(exc)))
+            from core import diagnostic_reports
+            yield _sse_event("error", {**stream_failure(transcription_failure_code(exc)),
+                                       **diagnostic_reports.handled_fields(exc)})
             yield _sse_event("done", {})
         finally:
             _release_transcription(job_id, _run_token)
@@ -3229,7 +3245,7 @@ async def dub_transcribe(job_id: str, num_speakers: Optional[int] = None):
         # is not preloaded" anyway. Loading ~3 GB to reach a None attribute (and then
         # having offload_tts_for_asr free it) was pure cost.
         _model = None
-        if should_preload_tts_asr():
+        if _preload_pytorch_tts_asr():
             try:
                 _model = await get_model()
             except ModelLicenceNotAccepted:
