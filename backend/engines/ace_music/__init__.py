@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import os
 import platform
 import subprocess
@@ -10,12 +12,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+logger = logging.getLogger(__name__)
+
 ENGINE = "ace-music-flash"
 REPO = "ACE-Music/ACE-Music-V1-Flash"
 MLX = sys.platform == "darwin" and platform.machine().lower() == "arm64"
 LM = "lm-mlx-4bit" if MLX else "lm"
 RATE = 48000
-WEIGHTS = [
+# The files a pre-INT4 install already holds; kept as a valid legacy
+# manifest so an existing engine stays usable until its repair/upgrade.
+CORE_WEIGHTS = [
     ("LICENSE", 14145),
     ("LICENSE-APACHE-2.0.txt", 11358),
     ("config.json", 1304),
@@ -37,6 +43,24 @@ WEIGHTS = [
     (f"{LM}/tokenizer.json", 26084173),
     (f"{LM}/tokenizer_config.json", 1167),
 ]
+# The published INT4 package the captured-graph language model loads directly
+# on a GPU. Without it that runtime packs the BF16 checkpoint as it loads,
+# which peaks near an 8 GB card's whole memory. worker.py repeats this list
+# (as INT4_WEIGHTS) to refuse a truncated download; a test keeps them equal.
+INT4_WEIGHTS = [
+    ("chat_template.jinja", 7755),
+    ("config.json", 3745),
+    ("loop/config.json", 105),
+    ("loop/weights.safetensors", 8397032),
+    ("model.safetensors", 1945159008),
+    ("preprocessor_config.json", 390),
+    ("processor_config.json", 1192),
+    ("tokenizer.json", 26084173),
+    ("tokenizer_config.json", 1167),
+]
+WEIGHTS = list(CORE_WEIGHTS)
+if not MLX:
+    WEIGHTS += [(f"lm-int4/{name}", size) for name, size in INT4_WEIGHTS]
 
 
 def installed() -> bool:
@@ -69,7 +93,13 @@ def read_source(path: Path, extra_seconds: int):
         audio = wav.read(dtype="float32", always_2d=True)
     if not np.isfinite(audio).all():
         raise ValueError("Invalid samples in source track.")
-    return torch.from_numpy(audio.T.copy())
+    # Joining accepts a channel-first view and allocates its own output.
+    return torch.from_numpy(audio.T)
+
+
+def extend_track(path: Path, extra_seconds: int, section):
+    """Decode and join in one worker so its future never owns the source tensor."""
+    return join_sections(read_source(path, extra_seconds), section)
 
 
 def join_sections(source, section):
@@ -78,11 +108,15 @@ def join_sections(source, section):
 
     section = section[:, : max(0, 600 * RATE - source.shape[-1])]
     overlap = min(RATE // 2, source.shape[-1] // 2, section.shape[-1] // 2)
-    if not overlap:
-        return torch.cat((source, section), dim=-1)
-    fade = torch.linspace(0, 1, overlap, dtype=source.dtype, device=source.device)
-    transition = source[:, -overlap:] * (1 - fade) + section[:, :overlap] * fade
-    return torch.cat((source[:, :-overlap], transition, section[:, overlap:]), dim=-1)
+    if overlap:
+        fade = torch.linspace(0, 1, overlap, dtype=source.dtype, device=source.device)
+        transition = source[:, -overlap:] * (1 - fade) + section[:, :overlap] * fade
+        pieces = (source[:, :-overlap], transition, section[:, overlap:])
+    else:
+        pieces = (source, section)
+    # Store samples interleaved, as the WAV writer expects, while exposing the
+    # channel-first waveform shape used by generation.
+    return torch.cat([piece.T for piece in pieces], dim=0).T
 
 
 def render(**options):
@@ -126,6 +160,10 @@ def render(**options):
                     proc.wait(timeout=0.25)
                 except subprocess.TimeoutExpired:
                     continue
+            with contextlib.suppress(OSError, UnicodeError):
+                reason = (work / "fallback.txt").read_text(encoding="utf-8")
+                logger.warning("ACE Music's INT4 runtime failed (%s); "
+                               "used the Transformers language model instead", reason)
             if proc.returncode:
                 raise RuntimeError("ACE Music worker failed")
         finally:

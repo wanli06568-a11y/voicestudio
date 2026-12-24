@@ -33,6 +33,7 @@ import { announceSpeechReview } from '@/lib/speech-review';
 import { Store } from '@tanstack/store';
 import { useStore } from '@tanstack/react-store';
 import { apiJson, ApiError } from '@/lib/api/client';
+import { ASR_DISABLED } from '@/lib/speech-to-text';
 import { queryClient } from '@/lib/query';
 import { cachedTtsLanguagesSupported } from '@/lib/language-options';
 import { tr } from '@/lib/i18n-text';
@@ -162,7 +163,7 @@ export interface DubSegment extends DubQcMark {
 }
 export type DubTiming = 'concise' | 'smart_fit' | 'stretch_video' | 'strict_slot';
 export interface AsrModelMissing {
-  error: 'asr_model_missing';
+  error: 'asr_model_missing' | typeof ASR_DISABLED;
   detail?: string;
   missing_repo_id?: string;
   recommended?: { repo_id: string; label?: string; size_gb?: number };
@@ -1449,6 +1450,8 @@ class DubTaskEventError extends Error {
     readonly proof: TaskDiagnosticProof | null,
     readonly eventKey: string,
     readonly error_code: string,
+    /** The backend already reported this failure, or expected it. */
+    readonly diagnosticHandled: boolean,
   ) {
     super(message);
   }
@@ -1702,7 +1705,7 @@ function taskEvent(
   if (event.type === 'error' || event.type === 'cancelled') {
     patch({ taskId: null, recovery: null });
     if (event.type === 'cancelled') throw new DOMException('Cancelled', 'AbortError');
-    if (event.error === 'asr_model_missing')
+    if (event.error === 'asr_model_missing' || event.error === ASR_DISABLED)
       throw new DubAsrModelMissingError(event as unknown as AsrModelMissing);
     const failure = publicFailureFromEvent(event, 'Task failed');
     patch({ failure });
@@ -1713,6 +1716,7 @@ function taskEvent(
         task.proof,
         taskFailureKey(event),
         taskFailureCode(event),
+        event.diagnostic_handled === true,
       );
     // Request streams (transcription) say when the backend already reported it.
     throw Object.assign(new Error(message), {
@@ -2432,6 +2436,7 @@ export async function translateDub(
             start: segment.start,
             end: segment.end,
             slot_seconds: segment.end - segment.start,
+            profile_id: segment.profile_id || undefined,
           })),
         }),
       }).catch((error: unknown) => {
@@ -3260,8 +3265,10 @@ export function canTranscribeDub(
   );
 }
 
-export async function resumeDub() {
+/** Continues the interrupted dub. `forJob` skips it once another video was opened. */
+export async function resumeDub(forJob?: string | null) {
   const { recovery, taskId, jobId } = dubSession.state;
+  if (forJob !== undefined && forJob !== jobId) return;
   if (!recovery || !jobId || (recovery !== 'transcribing' && !taskId)) return;
   if (recovery === 'transcribing') {
     await run('transcribing', (signal, observeRequest) =>

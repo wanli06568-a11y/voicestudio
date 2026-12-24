@@ -300,6 +300,17 @@ it('keeps a newly submitted generation worker failure reportable', async () => {
   });
 });
 
+it('does not report a dub task failure the backend already reported', async () => {
+  failure.diagnostic_handled = true;
+  await setDiagnosticConsent(true);
+  dubSession.setState((current) => ({ ...current, recovery: null, taskId: null }));
+  await generateDub('English', 'en');
+  await waitFor(() => expect(dubSession.state.failure).toBeTruthy());
+  // The report would follow the shown failure by a few microtasks.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fixture.capture).not.toHaveBeenCalled();
+});
+
 it.each([
   ['gpu_arch_unsupported', 'GPU_ARCH_UNSUPPORTED'],
   ['private-unrecognized-code', 'UNKNOWN'],
@@ -366,4 +377,11 @@ it('still reports a freshly submitted task without reading historical event page
   await generateDub('English', 'en');
   await waitFor(() => expect(fixture.capture).toHaveBeenCalledOnce());
   expect(eventReads).toBe(0);
+});
+
+it('does not resume another video than the one asked for', async () => {
+  dubSession.setState((current) => ({ ...current, recovery: 'transcribing', taskId: null }));
+  const before = dubSession.state;
+  await resumeDub('a-replaced-video');
+  expect(dubSession.state).toBe(before);
 });

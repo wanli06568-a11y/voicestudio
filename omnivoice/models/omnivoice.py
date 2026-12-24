@@ -120,6 +120,10 @@ class _ReferenceAsrNotInstalled(ValueError):
     diagnostic_expected = True
 
 
+class _ReferenceAsrTurnedOff(_ReferenceAsrNotInstalled):
+    """The user turned speech to text off, so no recognizer may be loaded."""
+
+
 @dataclass
 class VoiceClonePrompt:
     ref_audio_tokens: torch.Tensor  # (C, T)
@@ -502,6 +506,11 @@ class OmniVoice(PreTrainedModel):
     _supports_flash_attn_2 = True
     config_class = OmniVoiceConfig
 
+    #: Called with no arguments after each completed decoding step, on the
+    #: thread running ``generate``. The host app sets it to tell a slow render
+    #: from a stuck one. It must be cheap; raising ends the render.
+    on_decode_step = None
+
     # ── Desktop-bundle safety overrides ─────────────────────────────────
     # transformers ≥4.52 calls `_can_set_experts_implementation()` and
     # `_can_set_attn_implementation()` during __init__, which open the
@@ -700,6 +709,26 @@ class OmniVoice(PreTrainedModel):
     # -------------------------------------------------------------------
     # ASR support (optional, for auto-transcription)
     # -------------------------------------------------------------------
+
+    #: Set by the host app: may a clone without a transcript use a recognizer?
+    reference_asr_allowed = None
+
+    def _ensure_reference_asr_allowed(self):
+        """Asked per clone, so it also covers a recognizer that is already loaded."""
+        allowed = self.reference_asr_allowed
+        if allowed is None or allowed():
+            return
+        self._release_implicit_asr()
+        raise _ReferenceAsrTurnedOff(
+            "Automatic reference transcription is off because speech to text is "
+            "turned off. Provide a matching reference transcript, or turn speech "
+            "to text on in Settings > Models > Speech to text, then try again."
+        )
+
+    def release_reference_asr(self):
+        """Free the attached recognizer once no clone is using it."""
+        with _reference_asr_lock(self):
+            self._release_implicit_asr()
 
     def load_asr_model(self, model_name: str = _DEFAULT_ASR_MODEL, revision=None):
         """Load a Whisper ASR model for reference audio transcription.
@@ -1074,6 +1103,8 @@ class OmniVoice(PreTrainedModel):
         # whether to release is decided from the state at entry, so the whole
         # load -> use -> release sequence runs under one per-model lock.
         with _reference_asr_lock(self):
+            if ref_text is None:
+                self._ensure_reference_asr_allowed()
             implicit_asr = getattr(self, "_asr_pipe", None) is None
             try:
                 return self._create_voice_clone_prompt(ref_audio, ref_text, preprocess_prompt)
@@ -1888,6 +1919,8 @@ class OmniVoice(PreTrainedModel):
                 batch_input_ids[i : i + 1, :, c_len - t_len : c_len] = sample_tokens
                 batch_input_ids[B + i : B + i + 1, :, :t_len] = sample_tokens
 
+            _notify_decode_step(self)
+
         return [tokens[i, :, : task.target_lens[i]] for i in range(B)]
 
     def _predict_tokens_with_scoring(self, c_logits, u_logits, gen_config):
@@ -1919,6 +1952,13 @@ class OmniVoice(PreTrainedModel):
 # ---------------------------------------------------------------------------
 # Standalone helpers
 # ---------------------------------------------------------------------------
+
+
+def _notify_decode_step(model) -> None:
+    """Tell the host app one decoding step finished, if it asked to know."""
+    hook = getattr(model, "on_decode_step", None)
+    if hook is not None:
+        hook()
 
 
 def _get_packed_mask(document_ids):

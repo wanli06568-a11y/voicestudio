@@ -326,6 +326,7 @@ async def generate(song: Song, request: Request):
                 job.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await job
+        del job  # The completed task must not keep its original waveform alive.
 
         recipe = song.model_dump(exclude={"prompt", "seed"})
         if isinstance(audio, tuple):
@@ -346,8 +347,7 @@ async def generate(song: Song, request: Request):
         )
         if source_path is not None:
             try:
-                source = await asyncio.to_thread(ace_music.read_source, source_path, song.duration)
-                audio = await asyncio.to_thread(ace_music.join_sections, source, audio)
+                audio = await asyncio.to_thread(ace_music.extend_track, source_path, song.duration, audio)
             except (ValueError, OSError, sf.SoundFileError) as exc:
                 raise HTTPException(422, "Source track is no longer available or invalid.") from exc
     _, meta = await _finalize_generation(

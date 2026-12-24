@@ -544,6 +544,11 @@ GENERATE_PROGRESS_GRACE_S = float(
 _MODEL_LOAD_ACTIVITY: dict = {}
 
 
+#: ``ident`` is the pool job a compile-thread render works for (see
+#: ``_run_on_compile_thread``); unset on every other thread.
+_progress_owner = threading.local()
+
+
 def report_model_load_activity() -> None:
     """Record that the CURRENT THREAD's job is making model-load progress.
 
@@ -569,10 +574,25 @@ def report_generate_progress() -> None:
 
     Carries a longer freshness window than the load heartbeat because chunks
     are coarse: see GENERATE_PROGRESS_GRACE_S.
+
+    OmniVoice also calls this after every decoding step (``on_decode_step``), so
+    one long chunk on a slow machine counts as working. On the compile thread
+    the progress belongs to the pool job waiting for it.
     """
-    _MODEL_LOAD_ACTIVITY[threading.get_ident()] = (
+    owner = getattr(_progress_owner, "ident", None) or threading.get_ident()
+    _MODEL_LOAD_ACTIVITY[owner] = (
         time.monotonic(), GENERATE_PROGRESS_GRACE_S,
     )
+
+
+def _on_decode_step() -> None:
+    """OmniVoice finished a decoding step: count it as progress, and end the
+    render here if its request was cancelled or ran out of time. Without this
+    the abandoned render held the device until its text was finished."""
+    report_generate_progress()
+    from services.inference_cancellation import raise_if_cancelled
+
+    raise_if_cancelled()
 
 
 #: thread ident -> [seconds already spent queued inside the job, monotonic
@@ -713,6 +733,23 @@ def _memory_bound_accelerator(
         or unified_memory_short(
             caps, min_vram_gb, family=runtime_family, vram_gb=vram_gb,
         )
+    )
+
+
+def supervised_request_timeout_s(budget_s: float) -> float:
+    """Socket timeout for one request to a server under ``supervise_child``.
+
+    Inside a job, whoever owns it decides when the server is stuck and cancels,
+    which kills the server. The socket timeout is then only a ceiling: a fixed
+    *budget_s* would cut off a server that is still working. Without a job
+    nothing else ends the request, so *budget_s* stands.
+    """
+    from services.inference_cancellation import current_cancellation
+
+    if current_cancellation() is None:
+        return budget_s
+    return budget_s + max(
+        MODEL_LOAD_EXTRA_TIMEOUT_S, PROGRESS_EXTENSION_BUDGETS * budget_s,
     )
 
 
@@ -1049,10 +1086,11 @@ async def run_on_gpu_pool_guarded(fn, *, what: str = "GPU job",
     finally:
         waiter.cancel()
 
-    if not done:
-        # Never picked up: cancel it out of the queue (a not-yet-started
-        # concurrent future cancels cleanly) and report saturation, NOT a
-        # too-heavy job.
+    # The worker can claim the job just as the queue timer expires, before
+    # the loop receives started.set(). Only successful cancellation proves
+    # it never ran. Otherwise keep watching this job under its execution
+    # budget instead of telling the caller it is safe to submit a duplicate.
+    if not done and concurrent_fut.cancel():
         _abandon()
         fut.add_done_callback(_swallow_abandoned)
         stats = gpu_pool_stats(ex)
@@ -2010,6 +2048,9 @@ def _is_compile_runtime_failure(exc: BaseException) -> bool:
     (b) the message, (c) the traceback file paths — the cudagraph case is a
     bare AssertionError, so the traceback check is load-bearing.
     """
+    from services.inference_cancellation import InferenceCancelled
+    if isinstance(exc, InferenceCancelled):
+        return False  # stopped on request; a retry would render it again
     import traceback as _tb
 
     seen: set[int] = set()
@@ -2105,6 +2146,9 @@ def _is_flashinfer_runtime_failure(exc: BaseException) -> bool:
     flashinfer package, our omnivoice_flashinfer patch module, or CUDA-graph
     capture/replay) rather than in the model or the request itself. Same
     chain/traceback walk as ``_is_compile_runtime_failure``."""
+    from services.inference_cancellation import InferenceCancelled
+    if isinstance(exc, InferenceCancelled):
+        return False  # stopped on request; a retry would render it again
     import traceback as _tb
 
     tb_markers = ("/flashinfer/", "omnivoice_flashinfer")
@@ -2399,7 +2443,18 @@ def _run_on_compile_thread(executor, fn, args, kwargs):
 
     cancellation = current_cancellation()
     me = threading.get_ident()
-    cf = executor.submit(fn, *args, **kwargs)
+
+    def _render_for_caller():
+        _progress_owner.ident = me
+        try:
+            if cancellation is None:
+                return fn(*args, **kwargs)
+            with cancellation.activate():
+                return fn(*args, **kwargs)
+        finally:
+            _progress_owner.ident = None
+
+    cf = executor.submit(_render_for_caller)
     pause = _ExecutionClockPause()
     try:
         while True:
@@ -2461,8 +2516,9 @@ def should_preload_tts_asr() -> bool:
     TTS and ASR together, which can leave the desktop waiting indefinitely at
     model startup. Recognition engines remain available through lazy loading.
     """
-    preload_requested = _env_flag("OMNIVOICE_PRELOAD_TTS_ASR")
-    return True if preload_requested else False
+    from services.asr_switch import asr_enabled, tts_asr_preload_requested
+
+    return tts_asr_preload_requested() and asr_enabled()
 
 
 def _is_incomplete_cache_error(exc: BaseException) -> bool:
@@ -3031,6 +3087,7 @@ def _load_model_sync():
                 **load_options,
             )
             hub_kernels.bind(loaded)  # no-op without USE_HUB_KERNELS=1
+            loaded.on_decode_step = _on_decode_step
             return loaded
 
         def _reclaim_for_retry(exc: BaseException) -> None:
@@ -3211,7 +3268,13 @@ def _load_model_sync():
                 raise
             _model = _recover_corrupt_weights(e_corrupt)
 
-        if preload_asr:
+        # A clone without a transcript may load a recognizer: only while the
+        # speech-to-text switch is on (#4959).
+        from services.asr_switch import asr_enabled
+
+        _model.reference_asr_allowed = asr_enabled
+
+        if preload_asr and asr_enabled():  # it may have been turned off meanwhile
             # Keep ASR outside `from_pretrained`: if its separate HF cache is
             # corrupt, it must never be mistaken for the TTS checkpoint and
             # trigger a second multi-GB TTS load/re-download (CodeRabbit).
@@ -3226,6 +3289,8 @@ def _load_model_sync():
                     "and install it again; or set OMNIVOICE_PRELOAD_TTS_ASR=0 "
                     "to stop preloading it alongside TTS."
                 ) from asr_exc
+            if not asr_enabled():  # turned off while it loaded
+                _model.release_reference_asr()
 
         # FlashInfer opt-in (upstream k2-fsa port): packed CFG attention +
         # fused kernels, ~2x on upstream's benchmarks. Applied INSTEAD of
@@ -4366,6 +4431,23 @@ def free_vram():
         _clear_cublas_workspaces(torch)
     release_device_cache(raise_on_failure=True)
     _release_mlx_cache()
+
+
+def bound_mlx_cache() -> None:
+    """Stop a loaded MLX model from hoarding freed memory between requests.
+
+    MLX keeps freed buffers for reuse, by default up to nearly all of the Mac's
+    memory, and every new text or audio length leaves buffers of another size.
+    Every MLX loader calls this first; the limit is process-wide and covers idle
+    buffers only, never what a request may allocate.
+    """
+    try:
+        import mlx.core as mx
+
+        # A quarter: smaller limits measured slower, because buffers are remade.
+        mx.set_cache_limit(int(mx.device_info()["memory_size"]) // 4)
+    except Exception:  # noqa: BLE001 — a memory saving must never stop a load
+        logger.debug("limiting the MLX buffer cache failed", exc_info=True)
 
 
 def _release_mlx_cache() -> None:
