@@ -153,3 +153,29 @@ def venv_can_import(
         )
         return "no"
     return "yes"
+
+
+def uv_venv_argv(uv: str, venv_dir: Path, *args: str) -> list[str]:
+    """The ``uv venv`` command for an engine that sets itself up on first use.
+
+    ``uv venv`` refuses any existing folder, so one interrupted download made
+    every later attempt fail with "already exists". Keep what is there: the
+    install that follows completes it, and a good environment that failed one
+    probe (a virus scan, say) is not downloaded again.
+    """
+    return [uv, "venv", str(venv_dir), "--allow-existing", *args]
+
+
+def run_setup_command(argv: list[str], *, engine: str, timeout: float, env: "dict[str, str] | None") -> None:
+    """Run one step of an engine's own setup; a step that runs out of time says what to do.
+
+    Raises ``CalledProcessError`` when the command fails, as ``check=True`` does.
+    """
+    try:
+        subprocess.run(argv, check=True, timeout=timeout, capture_output=True, env=env)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"{engine} setup stopped after {timeout / 60:.0f} minutes, before its downloads "
+            "finished. Check your internet connection, then try again: it continues with the "
+            "packages that already finished downloading."
+        ) from exc
