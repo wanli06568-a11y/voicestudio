@@ -61,6 +61,13 @@ from core.win_accept_guard import install as _install_accept_guard  # noqa: E402
 
 _install_accept_guard()
 
+# Windows: Argos translation and other in-app users of SentencePiece could not
+# open their vocabulary from a folder with a non-English letter in its path.
+if sys.platform == "win32":
+    from engines._sentencepiece_paths import install as _install_sentencepiece_paths  # noqa: E402
+
+    _install_sentencepiece_paths()
+
 # #564: also make the project's OWN `omnivoice` package importable from source
 # when the venv's editable install is missing/broken (interrupted/offline
 # `uv sync`, antivirus-quarantined `_editable_impl_omnivoice.pth`, …). Without
@@ -375,6 +382,7 @@ from core.logging_filter import (  # noqa: E402
     install_access_log_filter,
     install_asyncio_transport_filter,
     install_redaction_filter,
+    install_user_text_filter,
 )
 # Request URLs reach the crash log and the runtime log, and the query string can
 # carry a credential (`?api_key=`, `?pin=`, `?ws_ticket=`). One scrubber owns that
@@ -384,6 +392,7 @@ from core.scrub import scrub_text  # noqa: E402
 install_redaction_filter()
 install_access_log_filter()
 install_asyncio_transport_filter()
+install_user_text_filter()
 
 # Anonymous Hub requests can produce noisy advisory messages during startup.
 logging.getLogger("huggingface_hub.utils._http").setLevel(logging.ERROR)

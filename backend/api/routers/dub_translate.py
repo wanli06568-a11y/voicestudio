@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from api.dependencies import consumer_generation, require_consumer_reads_admin_writes
 from fastapi.responses import JSONResponse
 
+from core.public_errors import translation_failure_cause
 from schemas.requests import AgentFitRequest, TranslateRequest
 from services.model_manager import _cpu_pool, _gpu_pool
 from services.hf_revisions import revision_for
@@ -265,6 +266,7 @@ _nllb_state = types.SimpleNamespace(fp16=False)
 _nllb_lock = threading.RLock()
 _NLLB_BATCH_SIZE_ENV = "OMNIVOICE_NLLB_BATCH_SIZE"
 _NLLB_MAX_BATCH_SIZE = 32
+_FULL_WIDTH_STOPS = ("\u3002", "\uff01", "\uff1f")
 
 
 def _nllb_batch_size() -> int:
@@ -614,7 +616,8 @@ async def _translate_dub(req: TranslateRequest):
                             _nllb_device = "cpu"
                 except Exception as e:
                     logger.exception("NLLB model load failed")
-                    return [{"id": seg.id, "text": seg.text, "error": f"Model load error: {str(e)}"} for seg in req.segments]
+                    return [{"id": seg.id, "text": seg.text, "error": f"Model load error: {str(e)}",
+                             "error_cause": translation_failure_cause(e)} for seg in req.segments]
 
                 from services.performance_profiles import translation_decode_defaults
 
@@ -689,16 +692,34 @@ async def _translate_dub(req: TranslateRequest):
                     return decoded
 
                 def _nllb_result(seg, text):
+                    # A subtitle dash NLLB adds to short sentences.
+                    if isinstance(text, str) and not seg.text.lstrip().startswith("-"):
+                        text = re.sub(r"^\s*-(?=\s|$)\s*", "", text)
                     if not isinstance(text, str) or not text.strip():
-                        return {"id": seg.id, "text": seg.text, "error": "empty translation"}
+                        return {"id": seg.id, "text": seg.text, "error": "empty translation",
+                                "error_cause": "empty"}
                     return {"id": seg.id, "text": text}
 
                 # A target-language BOS token is shared by a forward pass, so
                 # group mixed-language rows first. Preserve request order in
                 # the final response even though groups render independently.
+                # NLLB knows single sentences. Given three or four it often stops
+                # after the first ones, with no error: speech missing from the dub.
+                from services.argos_sentences import sentences
+
+                pieces: list[types.SimpleNamespace] = []
+                spans: list[range] = []  # each segment's pieces
+                for seg in req.segments:
+                    texts = sentences(seg.text) if seg.text and seg.text.strip() else [seg.text]
+                    spans.append(range(len(pieces), len(pieces) + len(texts)))
+                    pieces.extend(
+                        types.SimpleNamespace(id=seg.id, text=text, target_lang=seg.target_lang)
+                        for text in texts
+                    )
+
                 grouped: dict[str, list[tuple[int, object]]] = {}
                 results_by_index: dict[int, dict] = {}
-                for index, seg in enumerate(req.segments):
+                for index, seg in enumerate(pieces):
                     if not seg.text or not seg.text.strip():
                         results_by_index[index] = {"id": seg.id, "text": seg.text}
                         continue
@@ -724,7 +745,8 @@ async def _translate_dub(req: TranslateRequest):
                                 results_by_index[index] = {
                                     "id": seg.id,
                                     "text": seg.text,
-                                    "error": str(batch_error),
+                                    "error": str(batch_error) or type(batch_error).__name__,
+                                    "error_cause": translation_failure_cause(batch_error),
                                 }
                                 continue
                             # A single unusually long row must not sink its
@@ -747,13 +769,24 @@ async def _translate_dub(req: TranslateRequest):
                                     results_by_index[index] = {
                                         "id": seg.id,
                                         "text": seg.text,
-                                        "error": str(row_error),
+                                        "error": str(row_error) or type(row_error).__name__,
+                                        "error_cause": translation_failure_cause(row_error),
                                     }
                             continue
                         for (index, seg), translated_text in zip(batch, translated_texts):
                             results_by_index[index] = _nllb_result(seg, translated_text)
 
-                return [results_by_index[index] for index in range(len(req.segments))]
+                def _whole_line(seg, span):
+                    rows = [results_by_index[index] for index in span]
+                    failed = next((row for row in rows if "error" in row), None)
+                    if failed is not None:  # never a line with a sentence missing
+                        return {**failed, "text": seg.text}
+                    line = rows[0]["text"]
+                    for row in rows[1:]:  # no space after a full-width stop
+                        line += row["text"] if line.endswith(_FULL_WIDTH_STOPS) else " " + row["text"]
+                    return {"id": seg.id, "text": line}
+
+                return [_whole_line(seg, span) for seg, span in zip(req.segments, spans)]
 
             translated = await _await_unit(lambda: loop.run_in_executor(_gpu_pool, _locked_nllb(_translate_nllb)))
             if _should_unload_nllb():
@@ -896,7 +929,7 @@ async def _translate_dub(req: TranslateRequest):
                     return {"id": seg.id, "text": seg.text}
                 tgt_code = seg.target_lang if seg.target_lang else req.target_lang
                 system_msg = _build_prompt(src_lang, tgt_code)
-                last_err = None
+                last_err, cause = None, "error"
                 # Up to 2 attempts: if the first response fails the
                 # script-ratio gate (e.g. Hindi target but mostly Latin
                 # output), retry once with a more emphatic instruction.
@@ -923,13 +956,14 @@ async def _translate_dub(req: TranslateRequest):
                         out_text = _strip_reasoning(res.choices[0].message.content or "",
                                                     prompt=f"{sys_for_attempt}\n{seg.text}")
                         if not out_text:
-                            last_err = "empty LLM response"
+                            last_err, cause = "empty LLM response", "empty"
                             continue
                         if not _looks_like_target(out_text, tgt_code):
                             last_err = (
                                 f"LLM output script_ratio={_script_ratio(out_text, tgt_code):.2f} "
                                 f"below threshold for {tgt_code}"
                             )
+                            cause = "empty"
                             logger.warning(
                                 "translate %s: attempt %d wrong script (%s); retrying",
                                 seg.id, attempt + 1, last_err,
@@ -958,16 +992,18 @@ async def _translate_dub(req: TranslateRequest):
                                 )
                             except Exception as e:  # noqa: BLE001
                                 logger.warning("reflect pass skipped for %s: %s",
-                                               seg.id, e)
+                                               seg.id, type(e).__name__)
                             if polished:
                                 return {"id": seg.id, "text": polished,
                                         "literal": out_text}
                         return {"id": seg.id, "text": out_text}
                     except Exception as e:
                         last_err = f"{type(e).__name__}: {e}"
+                        cause = translation_failure_cause(e)
+                        # Never the message: it can quote the text.
                         logger.warning(
-                            "translate %s: LLM attempt %d failed: %s",
-                            seg.id, attempt + 1, e,
+                            "translate %s: LLM attempt %d failed: %s (%s)",
+                            seg.id, attempt + 1, type(e).__name__, cause,
                         )
                 # Both attempts failed — keep source text + flag error so the
                 # frontend can surface "fallback to literal" warning. Scrub the
@@ -975,7 +1011,8 @@ async def _translate_dub(req: TranslateRequest):
                 # or a user_id in the body, which must not reach the UI verbatim.
                 from core.scrub import scrub_provider_error
                 return {"id": seg.id, "text": seg.text,
-                        "error": scrub_provider_error(last_err, api_key) or "llm-failed"}
+                        "error": scrub_provider_error(last_err, api_key) or "llm-failed",
+                        "error_cause": cause}
 
             translated = await _await_unit(lambda: asyncio.gather(*[
                 loop.run_in_executor(_cpu_pool, _translate_llm, seg) for seg in req.segments
@@ -1023,6 +1060,9 @@ async def _translate_dub(req: TranslateRequest):
                 logger.debug("CTranslate2 repair before Argos failed: %s", exc)
             try:
                 import argostranslate.translate  # noqa: F401
+                from services import argos_sentences
+
+                argos_sentences.install()
             except Exception:  # noqa: BLE001
                 friendly = (
                     f"Offline translation with '{provider}' is unavailable: its "
@@ -1086,7 +1126,10 @@ async def _translate_dub(req: TranslateRequest):
                         if not argos_cancelled.is_set():
                             from core import diagnostic_reports
                             diagnostic_reports.capture_failure("translation", error=e)
-                        results.append({"id": seg.id, "text": seg.text, "error": str(e)})
+                        # The type only: the message can quote the text.
+                        logger.warning("Argos could not translate a line (%s)", type(e).__name__)
+                        results.append({"id": seg.id, "text": seg.text, "error": str(e),
+                                        "error_cause": translation_failure_cause(e)})
                 return results
 
             try:
@@ -1157,7 +1200,7 @@ async def _translate_dub(req: TranslateRequest):
             )
             if not seg.text or not seg.text.strip():
                 return {"id": seg.id, "text": seg.text}
-            last_err = None
+            last_err, cause = None, "error"
             # Try: (src_arg, tgt) → retry once → fall back to (auto, tgt).
             for attempt, src in enumerate([src_arg, src_arg, "auto"]):
                 try:
@@ -1165,20 +1208,23 @@ async def _translate_dub(req: TranslateRequest):
                     output_error = _translation_output_error(out)
                     if output_error is None:
                         return {"id": seg.id, "text": out}
-                    last_err = output_error
+                    last_err, cause = output_error, "empty"
                 except Exception as e:
                     last_err = f"{type(e).__name__}: {e}"
+                    cause = translation_failure_cause(e)
+                    # Never the message: Google's holds the sentence in its URL.
                     logger.warning(
-                        "translate attempt %d %s->%s (provider=%s) failed: %s",
-                        attempt + 1, src, seg_lc, provider, e,
+                        "translate attempt %d %s->%s (provider=%s) failed: %s (%s)",
+                        attempt + 1, src, seg_lc, provider, type(e).__name__, cause,
                     )
                     time.sleep(0.25 * (attempt + 1))
-            logger.error("translate %s -> %s gave up (provider=%s): %s", src_arg, seg_lc, provider, last_err)
+            logger.error("translate %s -> %s gave up (provider=%s): %s", src_arg, seg_lc, provider, cause)
             # Scrub before it reaches the UI — DeepL/Microsoft errors can echo
             # the API key (same class as the OpenAI user_id leak).
             from core.scrub import scrub_provider_error
             return {"id": seg.id, "text": seg.text,
-                    "error": scrub_provider_error(last_err, _deepl_key or _msft_key or api_key) or "unknown"}
+                    "error": scrub_provider_error(last_err, _deepl_key or _msft_key or api_key) or "unknown",
+                    "error_cause": cause}
 
         translated = await _await_unit(lambda: asyncio.gather(*[
             loop.run_in_executor(_cpu_pool, _translate_single, seg) for seg in req.segments
@@ -1268,7 +1314,7 @@ def _stamp_duration_plan(rows, req) -> None:
                 "calibrated": v["calibrated"],
             }
     except Exception as e:  # noqa: BLE001 — planning must never sink a translate
-        logger.debug("duration-plan stamping skipped: %s", e)
+        logger.debug("duration-plan stamping skipped: %s", type(e).__name__)
 
 
 async def _apply_condense_pass(rows, req, loop) -> None:
@@ -1324,9 +1370,9 @@ async def _apply_condense_pass(rows, req, loop) -> None:
         for task in done:
             exc = task.exception()
             if exc is not None:
-                logger.warning("condense pass segment failed: %s", exc)
+                logger.warning("condense pass segment failed: %s", type(exc).__name__)
     except Exception as e:  # noqa: BLE001 — a suggestion pass must never sink a translate
-        logger.warning("condense pass skipped: %s", e)
+        logger.warning("condense pass skipped: %s", type(e).__name__)
 
 
 async def _finalize_duration_plan(rows, req, loop) -> None:
@@ -1366,7 +1412,7 @@ def _measured_rates(req) -> dict[str, float]:
         voices = {str(s.id): getattr(s, "profile_id", None) or None for s in req.segments}
         return {sid: rates[voice].cps for sid, voice in voices.items() if rates.get(voice)}
     except Exception as e:  # noqa: BLE001 — without it the language table decides
-        logger.debug("measured speaking rate unavailable: %s", e)
+        logger.debug("measured speaking rate unavailable: %s", type(e).__name__)
         return {}
 
 
@@ -1392,7 +1438,7 @@ def _stamp_predicted_rate_ratio(translated, req) -> None:
                         text, float(slot), req.target_lang, rates.get(str(row["id"]))), 3,
                 )
     except Exception as e:
-        logger.debug("non-LLM rate_ratio prediction skipped: %s", e)
+        logger.debug("non-LLM rate_ratio prediction skipped: %s", type(e).__name__)
 
 
 async def _apply_fit_pass(rows, req, slots_by_id, source_by_id, quality, loop, deadline) -> None:
@@ -1422,7 +1468,7 @@ async def _apply_fit_pass(rows, req, slots_by_id, source_by_id, quality, loop, d
             items, executor=_cpu_pool, deadline=deadline, loop=loop, rates=_measured_rates(req),
         )
     except Exception as e:
-        logger.warning("rate-fit pass skipped: %s", e)
+        logger.warning("rate-fit pass skipped: %s", type(e).__name__)
         return
     for row in rows:
         f = fits.get(str(row["id"]))
@@ -1496,6 +1542,7 @@ async def _maybe_cinematic(translated, req, src_lang, loop, *, already_llm=False
                    "literal": row.get("literal") or row.get("text", "") or ""}
             if row.get("error"):
                 out["error"] = row["error"]
+                out["error_cause"] = row.get("error_cause") or "error"
             if "rate_ratio" in row:
                 out["rate_ratio"] = row["rate_ratio"]
             merged.append(out)
