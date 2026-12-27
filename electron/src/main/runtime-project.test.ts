@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { DOWNLOAD_ABORT_MS } from './setup-progress';
 import { RuntimeLaunchRefusedError } from './runtime-launch-refusal';
 import { runtimeProjectReady } from './runtime-readiness';
 import { existsSync } from 'node:fs';
@@ -8,12 +9,14 @@ import {
   mkdtemp,
   mkdir,
   readFile,
+  readdir,
   realpath,
   rm,
   symlink,
   writeFile,
   statfs,
   utimes,
+  stat,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -33,6 +36,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   installManagedPython,
   recoverMinorVersionLink,
+  discardHalfMadeVenv,
   installRuntime,
   runtimeDownloadEnv,
   runtimeRequiredGib,
@@ -66,6 +70,9 @@ import {
   LIBCUDA_NOT_FOUND,
   UV_VERSION,
 } from './runtime-project';
+
+// The real one downloads from PyPI.
+vi.mock('./build-tools', () => ({ pinnedBuildToolArgs: async () => ['--no-index'] }));
 
 vi.mock('./runtime-download', () => ({ downloadRuntimeInstaller: vi.fn() }));
 
@@ -387,16 +394,18 @@ it('estimates disk space without accepting unsupported Windows ARM64 ROCm instal
 });
 
 describe('packaged runtime setup', () => {
-  it('gives large downloads 900 seconds while preserving explicit timeout overrides', () => {
+  it('lets uv retry a dead connection before the stall guard, and keeps explicit timeouts', () => {
     vi.stubEnv('UV_HTTP_TIMEOUT', '');
     vi.stubEnv('UV_HTTP_CONNECT_TIMEOUT', '');
     vi.stubEnv('UV_HTTP_RETRIES', '');
     for (const region of ['auto', 'global', 'china', 'russia', 'restricted'] as const) {
       expect(runtimeDownloadEnv(region)).toMatchObject({
-        UV_HTTP_TIMEOUT: '900',
+        UV_HTTP_TIMEOUT: '60',
         UV_HTTP_CONNECT_TIMEOUT: '30',
         UV_HTTP_RETRIES: '5',
       });
+      const timeoutMs = Number(runtimeDownloadEnv(region).UV_HTTP_TIMEOUT) * 1000;
+      expect(timeoutMs).toBeLessThan(DOWNLOAD_ABORT_MS);
     }
     vi.stubEnv('UV_HTTP_TIMEOUT', '1800');
     expect(runtimeDownloadEnv('global').UV_HTTP_TIMEOUT).toBe('1800');
@@ -428,7 +437,7 @@ describe('packaged runtime setup', () => {
       'china',
     );
     expect(environments).toHaveLength(2);
-    for (const env of environments) expect(env.UV_HTTP_TIMEOUT).toBe('900');
+    for (const env of environments) expect(env.UV_HTTP_TIMEOUT).toBe('60');
   });
   it.each(['win32', 'linux'] as const)(
     'does not import torch for the CUDA compatibility probe on a %s CPU runtime',
@@ -641,7 +650,15 @@ describe('packaged runtime setup', () => {
     const { bundle, project } = await fixture();
     forcePlatform('linux');
     await interpreter(project);
-    await installRuntime(bundle, project, 'uv', async () => {}, new AbortController().signal, undefined, 'global');
+    await installRuntime(
+      bundle,
+      project,
+      'uv',
+      async () => {},
+      new AbortController().signal,
+      undefined,
+      'global',
+    );
     expect(await runtimeReady(bundle, project)).toBe(true);
     // LD_LIBRARY_PATH splits on ':', so use a relative folder: no Windows drive letter.
     const driver = await mkdtemp('vs-driver-');
@@ -651,7 +668,9 @@ describe('packaged runtime setup', () => {
     const marker = join(project, LEGACY_CUDA_FALLBACK_MARKER);
     // An unrelated fallback reason keeps reusing the CPU runtime.
     await writeFile(marker, 'no kernels for sm_61');
-    expect((await runtimeReady(bundle, project)) || (await runtimeCompatible(bundle, project))).toBe(true);
+    expect(
+      (await runtimeReady(bundle, project)) || (await runtimeCompatible(bundle, project)),
+    ).toBe(true);
     // A libcuda fallback that is now resolved fails the shared decision.
     await writeFile(marker, LIBCUDA_NOT_FOUND);
     expect(await runtimeReady(bundle, project)).toBe(false);
@@ -661,7 +680,9 @@ describe('packaged runtime setup', () => {
     expect(why).not.toBe('');
     // Still unresolved: keep the CPU runtime.
     vi.stubEnv('LD_LIBRARY_PATH', '');
-    expect((await runtimeReady(bundle, project)) || (await runtimeCompatible(bundle, project))).toBe(true);
+    expect(
+      (await runtimeReady(bundle, project)) || (await runtimeCompatible(bundle, project)),
+    ).toBe(true);
   });
   it('requires successful installation, a complete venv and the current dependency graph', async () => {
     const { bundle, project } = await fixture();
@@ -1021,6 +1042,75 @@ describe('packaged runtime setup', () => {
     expect(sync?.[1]).not.toContain('--managed-python');
     expect(sync?.[1]).not.toContain('--reinstall-package');
     expect(sync?.[1]).toContain(runtimePython(project));
+  });
+  // #5022: its Python still starts, as the shared one uv refuses to change.
+  it.each([
+    ['is missing', null],
+    ['is empty', ''],
+    ['was cut off', 'implementation = CPython\n'],
+    ['has no value for home', 'home = \nversion_info = 3.11.9\n'],
+  ])('makes the environment again when its pyvenv.cfg %s', async (_name, config) => {
+    vi.stubEnv('OMNIVOICE_TORCH_VARIANT', 'cpu');
+    const { bundle, project } = await fixture();
+    await writeFile(
+      join(bundle, 'uv.lock'),
+      '[[package]]\nname = "torch"\nversion = "1.0.0"\n\n[[package]]\nname = "nvidia-cublas-cu12"\nversion = "1.0.0"\n',
+    );
+    await interpreter(project);
+    const cfg = join(project, '.venv', 'pyvenv.cfg');
+    if (config === null) await rm(cfg);
+    else await writeFile(cfg, config);
+    const environment = () =>
+      readFile(cfg, 'utf8').then(
+        (text) => text.includes('home = managed'),
+        () => false,
+      );
+    const run = vi.fn(async (_command: string, args: string[]) => {
+      if (args[0] === 'sync') {
+        // uv would install into the shared Python if the folder were still there.
+        await expect(stat(join(project, '.venv'))).rejects.toThrow('ENOENT');
+        await interpreter(project);
+      }
+      if (args[0] === 'pip' && !(await environment()))
+        throw new Error('The interpreter is externally managed');
+    });
+    await installRuntime(
+      bundle,
+      project,
+      'uv',
+      run,
+      new AbortController().signal,
+      undefined,
+      'global',
+    );
+    const sync = run.mock.calls.find(([, args]) => args[0] === 'sync');
+    expect(sync?.[1]).toContain('--managed-python');
+    expect(await environment()).toBe(true);
+  });
+  it('moves a half-made environment aside in a folder the user already had', async () => {
+    const { project } = await fixture();
+    await interpreter(project);
+    await rm(join(project, '.venv', 'pyvenv.cfg'));
+    await writeFile(join(project, '.venv', 'mine.txt'), 'kept');
+    expect(await discardHalfMadeVenv(project, true)).toBe(true);
+    const [aside, ...others] = await readdir(project);
+    expect(others).toEqual([]);
+    expect(aside).toMatch(/^\.venv-unfinished-/);
+    expect(await readFile(join(project, aside!, 'mine.txt'), 'utf8')).toBe('kept');
+  });
+  it('accepts the key in capitals, as Python does', async () => {
+    const { project } = await fixture();
+    await interpreter(project);
+    await writeFile(join(project, '.venv', 'pyvenv.cfg'), 'HOME = managed');
+    expect(await discardHalfMadeVenv(project)).toBe(false);
+  });
+  it('leaves an environment alone when its pyvenv.cfg cannot be read', async () => {
+    const { project } = await fixture();
+    await interpreter(project);
+    await rm(join(project, '.venv', 'pyvenv.cfg'));
+    await mkdir(join(project, '.venv', 'pyvenv.cfg')); // EISDIR, as good as locked
+    expect(await discardHalfMadeVenv(project)).toBe(false);
+    expect((await stat(runtimePython(project))).isFile()).toBe(true);
   });
   it('does not reuse an existing interpreter with the wrong Python version', async () => {
     const { bundle, project } = await fixture();
@@ -1720,21 +1810,29 @@ describe('packaged runtime setup', () => {
           yield Buffer.alloc(end - start + 1);
         })(),
     ],
-  ])('finishes setup and records the reason when %s (#4901)', async (_name, serve) => {
-    vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 1_000 });
-    fakeCudnnWheel(serve);
-    const host = await cudaHost();
-    try {
-      await host.install();
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(host.pip()).toEqual([]);
-    expect(host.logs.join('\n')).toContain('Setup continues');
-    expect(await runtimeReady(host.bundle, host.project)).toBe(true);
-  }, 30_000);
+  ])(
+    'finishes setup and records the reason when %s (#4901)',
+    async (_name, serve) => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout'],
+        shouldAdvanceTime: true,
+        advanceTimeDelta: 1_000,
+      });
+      fakeCudnnWheel(serve);
+      const host = await cudaHost();
+      try {
+        await host.install();
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(host.pip()).toEqual([]);
+      expect(host.logs.join('\n')).toContain('Setup continues');
+      expect(await runtimeReady(host.bundle, host.project)).toBe(true);
+    },
+    30_000,
+  );
 
-  it('asks uv for the pin when a proxy strips byte ranges, without its 900 s timeout', async () => {
+  it('asks uv for the pin when a proxy strips byte ranges, without a long timeout', async () => {
     fakeCudnnWheel(async () => Promise.reject(new RangeUnsupportedError('https://proxy.test/x')));
     const host = await cudaHost();
     await host.install();
@@ -1961,7 +2059,7 @@ describe('regional PyPI mirror for the frozen sync (#3444)', () => {
     expect(seen[0]).toContain(
       `url = "https://mirrors.aliyun.com/pypi/${WHEEL}", hash = "sha256:e943"`,
     );
-    expect(seen[0]).toContain('https://download-r2.pytorch.org/whl/cu128/torch.whl');
+    expect(seen[0]).toContain('https://mirrors.aliyun.com/pytorch-wheels/cu128/torch.whl');
     expect(seen[0]).not.toContain('files.pythonhosted.org');
     expect(log).toHaveBeenCalledWith(expect.stringContaining('mirrors.aliyun.com'));
     expect(await readFile(join(project, 'uv.lock'), 'utf8')).toBe(LOCK);
@@ -2000,6 +2098,7 @@ describe('regional PyPI mirror for the frozen sync (#3444)', () => {
     expect(seen[1]).toContain(
       `https://mirrors.aliyun.com/pypi/${archive}", hash = "sha256:archive"`,
     );
+    // PyTorch's server did not fail, so its wheels stay there.
     expect(seen[1]).toContain('https://download-r2.pytorch.org/whl/cu128/torch.whl');
     expect(await readFile(join(project, 'uv.lock'), 'utf8')).toBe(lock);
     expect(await runtimeReady(bundle, project)).toBe(true);
@@ -2088,7 +2187,7 @@ describe('regional PyPI mirror for the frozen sync (#3444)', () => {
     expect(seen).toHaveLength(2);
     expect(seen[0]).toContain('mirrors.aliyun.com');
     expect(seen[1]).toBe(LOCK);
-    expect(pypiHost).toHaveBeenCalledWith('files.pythonhosted.org');
+    expect(pypiHost).toHaveBeenLastCalledWith('files.pythonhosted.org', undefined);
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('retrying from files.pythonhosted.org'),
     );
@@ -2210,7 +2309,12 @@ describe('multi-connection download of large locked wheels (#3411)', () => {
       ),
     );
     expect(seen[0]).not.toContain(URL_);
-    expect(transfer).toHaveBeenLastCalledWith('torch', data.length, data.length);
+    expect(transfer).toHaveBeenLastCalledWith(
+      'torch',
+      data.length,
+      data.length,
+      expect.any(String),
+    );
     expect(await readFile(join(project, 'uv.lock'), 'utf8')).toBe(LOCK);
     expect(existsSync(join(project, '..', '.wheel-prefetch'))).toBe(false);
     expect(await runtimeReady(bundle, project)).toBe(true);
