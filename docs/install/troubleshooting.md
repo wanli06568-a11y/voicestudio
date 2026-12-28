@@ -82,11 +82,13 @@ The runtime folder is on a drive mounted with `noexec`. Choose a folder on anoth
 
 ### `RUNTIME_DOWNLOAD_STALLED`
 
-A runtime download received no data for a long time. The multi-connection pre-download of large wheels moves to the other source (the regional mirror, or PyPI's or PyTorch's own server, when the download region allows one) if a wheel arrives at under 50 KB/s for 60 seconds or the server refuses every connection, and gives up and leaves the rest to uv when the last source is that slow too or sends nothing for 60 seconds; which then downloads them (and shows the stall below if it also gets no data). Setup stops a download that gets no data for 2 minutes, and repeats the install up to twice by itself after a stall or a temporary server error (such as 504 Gateway Timeout) before it shows this. Retry keeps finished packages and resumes large multi-connection downloads, including the separate PyTorch download for CPU, ROCm and older NVIDIA (cu126) setups; other partial downloads start again. Try another network, turn off your VPN or choose another download region.
+A runtime download received no data for a long time. The multi-connection pre-download of large wheels moves to the other source (the regional mirror, or PyPI's or PyTorch's own server, when the download region allows one) if a wheel arrives at under 50 KB/s for 60 seconds or the server refuses every connection, and stays with the fastest source when every source is that slow, because the line itself is. It gives up only when that source falls under 4 KB/s for 60 seconds or sends nothing for 60 seconds; uv then downloads the rest (and shows the stall below if it also gets no data). Setup stops a download that gets no data for 2 minutes, and repeats the install up to twice by itself after a stall or a temporary server error (such as 504 Gateway Timeout) before it shows this. Retry keeps finished packages and continues large multi-connection downloads where they stopped, including the separate PyTorch download for CPU, ROCm and older NVIDIA (cu126) setups; other partial downloads start again. Try another network, turn off your VPN or choose another download region.
 
 Engine source code comes from GitHub. If GitHub is blocked or very slow, the install fetches the same files through `gh-proxy.com` and checks every file against a fixed fingerprint before using them. Python packages come from PyPI, or from the mirror you set, and PyTorch from its own server. If those cannot be reached, the install uses a fixed package list from `mirrors.aliyun.com` instead, with every file checked against its fingerprint. Every engine with an Install button has a list for the systems it supports on Windows x64, Linux x64 and Apple Silicon Macs. Not covered: engines that install AMD ROCm PyTorch, Linux ARM64, and dots.tts on a Mac (it needs a compiler). The list is skipped when you set another package index than that mirror, when the engine's existing environment uses another Python version, or when you linked the engine to a Python environment of your own.
 
-Engine installs from Model Catalogue have the same guard: when a package download makes no progress (under 50 KB/s and no new output) for 2 minutes, the install stops it and tries once more — from PyPI if you set a mirror with `UV_INDEX_URL` or `UV_DEFAULT_INDEX` (the retry also drops that mirror from `UV_INDEX`, `UV_EXTRA_INDEX_URL` and `UV_FIND_LINKS`), otherwise from the same source over new connections. If that stalls too and there is no other source, a connection that delivers nothing ends with an error naming the package and the hosts it was downloading from. Packages that finished downloading are kept for the next attempt. Only the install's own downloads count as progress, so another engine installing at the same time cannot hide a stall; a download whose progress the install cannot see is left to the step's one-hour limit instead of being stopped. A connection that is only slow is never given up on: after every source was tried, the install goes on with the best one as long as it delivers 1 KB/s, and a download that keeps moving may take longer than an hour.
+**Cancel** next to a running engine install stops it. Finished downloads are kept, so installing again continues from them. **Delete** removes the engine's own files; downloaded packages stay in the shared package cache, which other engines use too. A repair that is built beside a working engine starts over after a cancel. An engine that worked before a repair stays usable if you cancel before its packages change.
+
+Engine installs from Model Catalogue have the same guard: when a package download makes no progress (under 50 KB/s and no new output) for 2 minutes, the install stops it and tries once more — from PyPI if you set a mirror with `UV_INDEX_URL` or `UV_DEFAULT_INDEX` (the retry also drops that mirror from `UV_INDEX`, `UV_EXTRA_INDEX_URL` and `UV_FIND_LINKS`), otherwise from the same source over new connections. If that stalls too and there is no other source, a connection that delivers nothing ends with an error naming the package and the hosts it was downloading from. Packages that finished downloading are kept for the next attempt. Only the install's own downloads count as progress, so another engine installing at the same time cannot hide a stall; a download whose progress the install cannot see is left to the step's one-hour limit instead of being stopped. A connection that is only slow is never given up on: after every source was tried, the install goes on with the best one as long as it delivers 1 KB/s, and a download that keeps moving may take longer than an hour. When a connection breaks off before a large package is complete, the install fetches that package separately from the same package index, continues it where it stopped for as long as each connection brings more, checks it against the hash the index lists, and hands it to the installer. A later install continues from there too. This needs about twice the package's size in free space and an index reachable over https without a password.
 
 Cancel and Restart on CPU interrupt the automatic retry countdown immediately;
 finished downloads remain cached. Runtime probes also drain verbose diagnostic
@@ -135,6 +137,10 @@ The Microsoft Store version sees a redirected copy of `AppData`, which can cause
 This computer cannot run the local engine, or this is the wrong download for it. See the [macOS guide](macos.md), or connect to an engine on another computer.
 
 ### `SOURCE_ENV_INCOMPLETE`
+
+If setup stopped at a download, run it again: finished downloads are kept, and
+where PyPI, PyTorch or GitHub is blocked it goes on from mirrors with the same
+files ([details](linux.md#restricted-networks-china--russia)).
 
 This source checkout's `.venv` is missing or incomplete. Run `bun run setup:api` in the checkout, let it finish without errors, then press Retry. If it stops with an error, that error is the cause: include its last lines in a report. `bun run dev`, `bun run dev:desktop`, `bun run desktop` and `bun run desktop-prod` prepare a fresh local environment. They skip Python setup for a saved remote backend or selected interpreter. With automatic PyTorch selection, they also leave an installed ROCm environment in place. `bun run start` skips setup.
 
@@ -1489,10 +1495,24 @@ regional mirror). Each file is checked against the sha256 pinned in `uv.lock`
 before uv installs it from disk. The setup log shows `Fetching torch (3.2 GB)
 from download-r2.pytorch.org over 8 connections` and how long it took. If a
 server refuses byte ranges or the download fails, the log says so and uv
-downloads that file as before. The files wait in the runtime's `.wheel-prefetch`
+downloads that file as before. If uv then loses a connection, setup fetches the
+packages above 1 MB that are still missing the same way before it tries again,
+so a file continues where the connection dropped. When a package was cut while
+others came from these downloads, setup fetches the missing ones first, before
+uv makes another pass of its own. The files wait in the runtime's `.wheel-prefetch`
 folder and are deleted once the dependency install succeeds, including the
 partial parts of any file that fell back to uv's own download. Set `OMNIVOICE_SETUP_CONNECTIONS`
 to change the number of connections (up to 16), or to `1` to turn this off.
+
+**Python itself:** uv also starts Python's own archive (about 30 MB) over when the
+connection drops. When that download is cut partway, setup first fetches the
+archive from the same address in resumable parts, and only then tries the second
+server. After any other network failure the parts come after both servers.
+The second server is used only with the Auto region and without a
+`UV_PYTHON_INSTALL_MIRROR` of your own, and `OMNIVOICE_SETUP_CONNECTIONS=1` turns
+the parts off here too.
+Setup hands the fetched archive to uv, which checks its hash. Unfinished
+parts wait in the runtime's `.tmp/python-archive` folder for the next attempt.
 
 **CPU, ROCm and older NVIDIA cards:** these get PyTorch in a separate step after
 the locked packages (the CPU, ROCm or CUDA 12.6 build). Its large wheel is

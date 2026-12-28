@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from services import endpoint_race, hf_revisions, modelscope_source as ms
+from services import endpoint_race, hf_revisions, modelscope_source as ms, segmented_download, watermark
 from test_download_install_integrity import _install, install_origin  # noqa: F401
 from test_download_blob_integrity import CONTENT, GIT_BLOB_OID
 
@@ -123,9 +123,16 @@ def test_progress_counts_the_kept_half_of_a_file(blocked, monkeypatch):
                         lambda *a, **k: totals.append(k.get("total_bytes")) or start(*a, **k))
     blobs = blocked.repo_dir / "blobs"
     blobs.mkdir(parents=True)
-    (blobs / f"{GIT_BLOB_OID}.part").write_bytes(b"x" * len(CONTENT))
+    part = blobs / f"{GIT_BLOB_OID}.part"
+    part.write_bytes(CONTENT[:16] + b"x" * (len(CONTENT) - 16))
+    segmented_download._save_done(str(part), len(CONTENT), {(0, 15)})
+    credited = []
+    monkeypatch.setattr(blocked.download.download_aggregator, "reset_bytes",
+                        lambda _repo, _file, kept, **_k: credited.append(kept))
     _install(blocked)
+    assert credited == [16]
     assert totals[-1] == len(CONTENT)
+    assert (0, 15) not in blocked.gets and blocked.gets
 
 
 def test_damaged_files_from_the_mirror_end_the_install(blocked, monkeypatch):
@@ -206,12 +213,60 @@ def test_files_can_be_limited_to_the_ones_an_entry_needs(monkeypatch, tmp_path):
     assert names(["*.json", "voices/"]) == {"voices/af.pt", "config.json"}
 
 
+def test_a_partly_listed_model_never_passes_for_the_whole(monkeypatch, tmp_path):
+    listed = tmp_path / "f.json"
+    listed.write_text(json.dumps({"a/b": {"revision": "r", "only": ["x.bin", "*.json"], "files": {
+        "x.bin": [1, "a" * 40, "b" * 64], "config.json": [1, "a" * 40, "b" * 64]}}}), encoding="utf-8")
+    monkeypatch.setattr(ms, "FILES_PATH", listed)
+    names = lambda patterns: {f.path for f in ms.files_for("a/b", "r", patterns)}  # noqa: E731
+    assert names(["x.bin"]) == {"x.bin"} and names(["x.bin", "*.json"]) == {"x.bin", "config.json"}
+    assert names(None) == names(["x.bin", "y.bin"]) == names(["*"]) == set()
+
+
+def test_the_catalogue_shows_what_it_downloads():
+    """Whole repositories hold formats the app never loads: Whisper large-v3 said
+    3.1 GB and fetched 24.7."""
+    from services.model_catalogue import KNOWN_MODELS
+    from services.sherpa_dictation import _MODELS
+
+    checked = 0
+    for model in KNOWN_MODELS:
+        files = ms.files_for(model["repo_id"], hf_revisions.revision_for(model["repo_id"]), model.get("allow_patterns"))
+        if files and not model.get("dependencies"):
+            checked += 1
+            size = sum(f.size for f in files) / 1e9
+            assert abs(size - model["size_gb"]) < 0.05 + 0.3 * model["size_gb"], (model["repo_id"], round(size, 2))
+    assert checked > 25
+    # What live dictation loads, and nothing else.
+    entries = {m["repo_id"]: m for m in KNOWN_MODELS}
+    small = [s for s in _MODELS.values() if s.repo_id.startswith("csukuangfj/") and s.repo_id in entries]
+    assert len(small) >= 5
+    for spec in small:
+        assert set(entries[spec.repo_id]["allow_patterns"]) == set(spec.files.values()), spec.repo_id
+
+
 def test_the_committed_list_matches_the_pinned_revisions():
     listed = json.loads(ms.FILES_PATH.read_text(encoding="utf-8"))
     assert {"k2-fsa/OmniVoice", "openbmb/VoxCPM2", "Systran/faster-whisper-large-v3"} <= set(listed)
+    from engines.supertonic3 import constants as supertonic
+
+    # Not catalogue models.
+    pins = {watermark.AUDIOSEAL_REPO: watermark.AUDIOSEAL_REVISION,
+            supertonic.MODEL_REPO_ID: supertonic.PINNED_REVISION_SHA}
     for repo, entry in listed.items():
-        assert entry["revision"] == hf_revisions.revision_for(repo), (
+        assert entry["revision"] == (pins.get(repo) or hf_revisions.revision_for(repo)), (
             f"{repo}: run scripts/export_model_files.py {repo}")
         for path, (size, etag, sha256) in entry["files"].items():
             assert size >= 0 and len(etag) in (40, 64) and len(sha256) == 64
             assert not path.startswith("/") and ".." not in path.split("/")
+
+
+def test_a_cancel_also_stops_before_a_file_written_from_its_hash(tmp_path):
+    body = b"{}"
+    digest = hashlib.sha256(body).hexdigest()
+    # By name: another suite may re-import ``services``, and with it the class.
+    with pytest.raises(Exception, match="") as stopped:
+        ms.fetch("a/b", [ms.ModelFile("config.json", 2, digest, digest)],
+                 lambda f: str(tmp_path / f.path), cancelled=lambda: True)
+    assert type(stopped.value).__name__ == "DownloadCancelled"
+    assert not list(tmp_path.iterdir())

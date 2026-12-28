@@ -27,6 +27,8 @@ from core import prefs
 from core.failure import is_disk_full_error, is_hf_connectivity_error
 from core.path_security import UnsafePath, contained_child, safe_relative_path
 from services.hf_auth import token_for_endpoint
+from services import modelscope_source as _modelscope
+from services.hf_cache_repair import create_cache_pointer as _create_cache_pointer
 from services.hf_revisions import revision_for
 from services.segmented_download import AcceleratorUnavailable, DownloadIntegrityError
 from core.url_safety import UnsafeURLError
@@ -95,7 +97,7 @@ def clear_install_cooldowns() -> None:
 # tqdm class whose update() raises once the flag is set, so an in-flight file
 # stops at its next chunk instead of running to completion. A cancelled
 # install then rolls the cache back (services.hf_cache_rollback).
-_cancelled: set[str] = set()
+_cancelled = _modelscope.cancel_requested
 
 # Bytes the segmented downloader has checkpointed per repo. An attempt that
 # raises this and then loses the network is not counted against the install.
@@ -107,8 +109,9 @@ _unfinished_file: dict[str, str] = {}
 # One worker per repo. Repeated clicks and feature-level recovery can converge
 # on the same install; starting a second snapshot_download against the same HF
 # cache is wasteful and can corrupt the user-visible progress stream.
-_active_installs: set[str] = set()
-_active_installs_lock = threading.Lock()
+# Shared with the download an engine asks for on first use.
+_active_installs = _modelscope.writing
+_active_installs_lock = _modelscope.writing_lock
 _install_tasks: set[asyncio.Task] = set()
 _install_tasks_by_repo: dict[str, asyncio.Task] = {}
 
@@ -261,32 +264,6 @@ def _sleep_unless_cancelled(repo_id: str, seconds: float) -> None:
         time.sleep(min(0.25, remaining))
 
 
-def _create_cache_pointer(blob_path: str, pointer: str) -> None:
-    """Keep the canonical blob while exposing it from the snapshot tree.
-
-    huggingface_hub's ``new_blob=True`` fallback moves the blob into the
-    snapshot when Windows symlinks are unavailable. The next model load then
-    sees a missing blob and downloads the same multi-gigabyte weight again.
-    NTFS hardlinks preserve both cache paths without doubling disk usage; other
-    filesystems fall back to Hugging Face's copy/symlink path.
-
-    The blob can itself be a relative link into the cache's shared ``blobs/``
-    store, written by another program. Hard-linking that link would copy its
-    relative target into a folder where it leads nowhere, so link the real file.
-    """
-    from huggingface_hub.file_download import _create_symlink
-
-    if os.name == "nt":
-        try:
-            os.link(os.path.realpath(blob_path), pointer)
-            return
-        except FileExistsError:
-            return
-        except OSError:
-            pass
-    _create_symlink(blob_path, pointer, new_blob=False)
-
-
 # Hub etags name blob files: a git blob SHA-1 or an LFS SHA-256, nothing else.
 _ETAG_RE = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
@@ -319,16 +296,20 @@ def _is_temporary_network_error(exc: BaseException) -> bool:
     return is_hf_connectivity_error(str(exc))
 
 
-def _reusable_partial_bytes(repo_id: str, *, revision: str, endpoint: "str | None", token) -> int:
+def _reusable_partial_bytes(
+    repo_id: str, *, revision: str, endpoint: "str | None", token,
+    allow_patterns: "list[str] | None" = None,
+) -> int:
     """Disk already taken by partials that installing *revision* resumes.
 
-    Leftovers of another revision have other blob names and are not reused, so
-    they earn no credit; neither does anything when the names are unknown.
+    Leftovers of another revision have other blob names and are not reused, nor
+    are those of files outside *allow_patterns*, so they earn no credit; neither does anything when the names are unknown.
     POSIX files may be sparse; NTFS allocates the full size.
     """
     from huggingface_hub import HfApi
     from huggingface_hub import constants as _C
     from huggingface_hub.file_download import repo_folder_name
+    from huggingface_hub.utils import filter_repo_objects
 
     blobs = os.path.join(_C.HF_HUB_CACHE, repo_folder_name(repo_id=repo_id, repo_type="model"), "blobs")
     total = 0
@@ -338,9 +319,12 @@ def _reusable_partial_bytes(repo_id: str, *, revision: str, endpoint: "str | Non
             return 0
         listing = HfApi(endpoint=endpoint, token=token).repo_info(
             repo_id, repo_type="model", revision=revision, files_metadata=True)
-        wanted = {f"{(s.lfs.sha256 if s.lfs else s.blob_id)}.part" for s in listing.siblings or []}
+        wanted = {f"{(s.lfs.sha256 if s.lfs else s.blob_id)}.part"
+                  for s in filter_repo_objects(
+                      listing.siblings or [], allow_patterns=allow_patterns, key=lambda s: s.rfilename)}
         for name in partials:
-            if name in wanted:
+            # Beside its finished blob a partial is stale: that file is not fetched again.
+            if name in wanted and not os.path.exists(os.path.join(blobs, name[: -len(".part")])):
                 info = os.stat(os.path.join(blobs, name))
                 blocks = getattr(info, "st_blocks", None)
                 total += info.st_size if blocks is None else min(info.st_size, blocks * 512)
@@ -350,8 +334,10 @@ def _reusable_partial_bytes(repo_id: str, *, revision: str, endpoint: "str | Non
     return total
 
 
-def _segmented_snapshot(repo_id: str, *, endpoint: "str | None", revision: str) -> str:
-    """Fetch every file of a repo via the segmented downloader into the HF
+def _segmented_snapshot(
+    repo_id: str, *, endpoint: "str | None", revision: str, allow_patterns: "list[str] | None" = None,
+) -> str:
+    """Fetch a repo (or the files *allow_patterns* select) via the segmented downloader into the HF
     cache, mirroring hf_hub_download's blob+snapshot+refs layout so the result
     is indistinguishable from snapshot_download (FDL-09) — keeping /models
     install-state, is_cached, and delete working. Feeds real bytes to the
@@ -363,6 +349,7 @@ def _segmented_snapshot(repo_id: str, *, endpoint: "str | None", revision: str) 
     from huggingface_hub.file_download import (
         hf_hub_url, get_hf_file_metadata, repo_folder_name,
     )
+    from huggingface_hub.utils import filter_repo_objects
     from services.segmented_download import DownloadCancelled, segmented_download
     from services.token_resolver import resolve as _resolve_token
 
@@ -386,6 +373,10 @@ def _segmented_snapshot(repo_id: str, *, endpoint: "str | None", revision: str) 
             safe_relative_path(rel)
         except UnsafePath as exc:
             raise RuntimeError("repo_info listed a file outside the repository") from exc
+    if allow_patterns:
+        files = list(filter_repo_objects(files, allow_patterns=allow_patterns))
+        if not files:
+            raise RuntimeError("the repository has none of the files this model needs")
 
     repo_dir = os.path.join(_C.HF_HUB_CACHE, repo_folder_name(repo_id=repo_id, repo_type="model"))
     blobs_dir = os.path.join(repo_dir, "blobs")
@@ -462,38 +453,19 @@ def _modelscope_snapshot(repo_id: str, revision: str, files: list, *, cancel_id:
                          on_bytes, on_resume) -> str:
     """The same cache folder a Hugging Face download makes, filled from ModelScope.
 
-    Blob names come from the committed file list, so ranges the segmented
-    downloader already fetched from Hugging Face are kept.
+    Blob names come from the committed file list, so finished files and ranges
+    the segmented downloader left there are used. (Its partial files are gone
+    once the plain Hugging Face downloader took over from it.)
     """
-    from huggingface_hub import constants as _C
-    from huggingface_hub.file_download import repo_folder_name
     from services import modelscope_source
     from services.segmented_download import DownloadCancelled
 
-    repo_dir = os.path.join(_C.HF_HUB_CACHE, repo_folder_name(repo_id=repo_id, repo_type="model"))
-    blobs_dir = os.path.join(repo_dir, "blobs")
-    snap_dir = os.path.join(repo_dir, "snapshots", revision)
-    refs_dir = os.path.join(repo_dir, "refs")
-    for d in (blobs_dir, snap_dir, refs_dir):
-        os.makedirs(d, exist_ok=True)
     try:
-        modelscope_source.fetch(
-            repo_id, files, lambda f: str(contained_child(blobs_dir, f.etag)),
+        return modelscope_source.fill_snapshot(
+            repo_id, revision, files,
             cancelled=lambda: _repo_cancelled(cancel_id), on_bytes=on_bytes, on_resume=on_resume)
     except DownloadCancelled as exc:
         raise _InstallCancelled() from exc
-    for file in files:
-        pointer = str(contained_child(snap_dir, file.path))
-        os.makedirs(os.path.dirname(pointer), exist_ok=True)
-        if not os.path.exists(pointer):
-            if os.path.lexists(pointer):
-                os.remove(pointer)  # a link to nowhere, left by an earlier install
-            _create_cache_pointer(str(contained_child(blobs_dir, file.etag)), pointer)
-    ref_path = os.path.join(refs_dir, "main")
-    with open(ref_path + ".tmp", "w", encoding="ascii") as f:
-        f.write(revision)
-    os.replace(ref_path + ".tmp", ref_path)
-    return snap_dir
 
 
 def _discard_segmented_leftovers(repo_id: str) -> None:
@@ -942,9 +914,10 @@ async def install_model(req: InstallModelRequest):
                 # when it fits or the size is unknown. Same on every platform.
                 _needed = _summary["to_download_bytes"]
                 _disk_err = disk_space_error(_needed)
-                if _disk_err and not allow_patterns and _segmented_enabled() and not _xet_active():
+                if _disk_err and req.repo_id == hub_repo and _segmented_enabled() and not _xet_active():
                     _kept = _reusable_partial_bytes(
-                        hub_repo, revision=dl_kwargs["revision"], endpoint=_endpoint, token=_hub_token)
+                        hub_repo, revision=dl_kwargs["revision"], endpoint=_endpoint, token=_hub_token,
+                        allow_patterns=allow_patterns)
                     if _kept:
                         _disk_err = disk_space_error(max(1, _needed - _kept))
                 if _disk_err:
@@ -1109,9 +1082,7 @@ async def install_model(req: InstallModelRequest):
                             on_resume=lambda p, n: download_aggregator.reset_bytes(req.repo_id, p, n))
                     elif (
                         not _segmented_disabled
-                        and not allow_patterns
-                        # Whole-repo entries only: its progress and cancel keys
-                        # are the Hub repo id.
+                        # Its progress and cancel keys are the Hub repo id.
                         and req.repo_id == hub_repo
                         and _segmented_enabled()
                         and not _xet_active()
@@ -1122,7 +1093,12 @@ async def install_model(req: InstallModelRequest):
                                 req.repo_id,
                                 endpoint=_endpoint,
                                 revision=dl_kwargs["revision"],
+                                allow_patterns=allow_patterns,
                             )
+                            if allow_patterns and not shares_repo(model_spec):
+                                # It returns only with every wanted file whole: what is
+                                # left belongs to formats an earlier version fetched too.
+                                _discard_segmented_leftovers(hub_repo)
                         except (_InstallCancelled, DownloadIntegrityError, UnsafeURLError):
                             raise
                         except Exception as _seg_err:

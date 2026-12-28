@@ -25,6 +25,7 @@
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
 import { mkdir, open, readFile, readdir, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { get as httpsGet } from 'node:https';
 import type { IncomingMessage } from 'node:http';
@@ -37,6 +38,8 @@ import { FILE_RENAME, renameWithRetry } from './rename-retry';
 
 /** Wheels smaller than this gain little from extra connections; uv fetches them. */
 export const PREFETCH_MIN_BYTES = 64 * 1024 ** 2;
+/** The limit once uv lost a download: it starts a cut file over, the prefetch goes on. */
+export const PREFETCH_RETRY_MIN_BYTES = 1024 ** 2;
 export const PREFETCH_CHUNK_BYTES = 8 * 1024 ** 2;
 export const DEFAULT_PREFETCH_CONNECTIONS = 8;
 const MAX_PREFETCH_CONNECTIONS = 16;
@@ -58,6 +61,14 @@ export const PREFETCH_STALL_MS = 60_000;
  */
 export const PREFETCH_MIN_BYTES_PER_SECOND = 50 * 1024;
 export const PREFETCH_SLOW_WINDOW_MS = 60_000;
+/**
+ * Once every source proved slow, the line itself is slow. Giving up below the
+ * limit above then only hands the file to uv, which starts over and cannot
+ * resume, so the fastest source continues unless it is slower than this.
+ */
+export const PREFETCH_SLOWEST_BYTES_PER_SECOND = 4 * 1024;
+/** How often unfinished ranges are recorded; a crash loses no more. */
+const STATE_INTERVAL_MS = 2_000;
 
 /** Raised when a download receives no bytes for the stall window. */
 export class DownloadStalledError extends Error {
@@ -105,6 +116,13 @@ export interface WheelHost {
   arch: string;
   /** CPython minor version, e.g. 11 for 3.11. */
   pythonMinor: number;
+  /** The macOS version, e.g. 15.5, where it is known. */
+  macVersion?: string;
+}
+
+/** This Mac's version, or undefined elsewhere and outside Electron. */
+export function hostMacVersion(): string | undefined {
+  return process.platform === 'darwin' ? process.getSystemVersion?.() : undefined;
 }
 
 function normalizeName(name: string): string {
@@ -182,11 +200,90 @@ export function wheelMatchesHost(filename: string, host: WheelHost): boolean {
   return abiOk && pythonOk && platformTags!.some((tag) => platformTagMatches(tag, host));
 }
 
+/** How well a wheel's Python and ABI tags fit, best first, in uv's order. */
+function pythonFit(filename: string, pythonMinor: number): number {
+  const [pythonTags, abiTags] = filename
+    .replace(/\.whl$/, '')
+    .split('-')
+    .slice(-3)
+    .map((part) => part.split('.'));
+  const cp = `cp3${pythonMinor}`;
+  if (pythonTags!.includes(cp)) {
+    if (abiTags!.includes(cp)) return 1000;
+    return abiTags!.includes('abi3') ? 999 : 998;
+  }
+  const stable = pythonTags!
+    .map((tag) => Number(/^cp3(\d+)$/.exec(tag)?.[1] ?? 0))
+    .filter((minor) => minor <= pythonMinor);
+  if (abiTags!.includes('abi3') && Math.max(...stable) > 0) return 100 + Math.max(...stable);
+  return pythonTags!.includes(`py3${pythonMinor}`) ? 2 : 1;
+}
+
+/** The newest macOS level of a wheel this Mac runs (arm64 before universal2), or null. */
+function macFit(filename: string, macVersion: string): number | null {
+  const [hostMajor = 0, hostMinor = 0] = macVersion.split('.').map(Number);
+  const fits = filename
+    .replace(/\.whl$/, '')
+    .split('-')
+    .at(-1)!
+    .split('.')
+    .map((tag) => /^macosx_(\d+)_(\d+)_(arm64|universal2)$/.exec(tag))
+    .filter((match) => match !== null)
+    .map((match) => ({
+      major: Number(match[1]),
+      minor: Number(match[2]),
+      arm: match[3] === 'arm64',
+    }))
+    .filter(({ major, minor }) => major < hostMajor || (major === hostMajor && minor <= hostMinor))
+    .map(({ major, minor, arm }) => major * 1000 + minor * 2 + (arm ? 1 : 0));
+  return fits.length ? Math.max(...fits) : null;
+}
+
+/** The optional build number of a wheel (`torch-2.10.0-2-cp311-…`); none sorts first. */
+function buildNumber(filename: string): number {
+  const parts = filename.replace(/\.whl$/, '').split('-');
+  return parts.length === 6 ? Number.parseInt(parts[2]!, 10) : -1;
+}
+
 /**
- * The large wheels uv is about to download. A distribution qualifies only when
- * exactly one of its locked wheels fits this host: an ambiguous choice (two
- * manylinux levels, say) is uv's to make, and a wrong guess would download
- * the same package twice.
+ * The wheel uv installs out of several that fit this host: the closest Python
+ * tag, then the newest macOS level, then the highest build number. Null where
+ * that cannot be told (two manylinux levels depend on the C library).
+ */
+export function chooseWheel(
+  candidates: readonly LockedWheel[],
+  host: WheelHost,
+): LockedWheel | null {
+  const platform = (wheel: LockedWheel) =>
+    wheel.filename
+      .replace(/\.whl$/, '')
+      .split('-')
+      .at(-1)!;
+  const best = <T extends LockedWheel>(wheels: T[], rank: (wheel: T) => number) => {
+    const top = Math.max(...wheels.map(rank));
+    return wheels.filter((wheel) => rank(wheel) === top);
+  };
+  let left = [...candidates];
+  const { macVersion } = host;
+  const byLevel = host.platform === 'darwin' && macVersion !== undefined;
+  // `any` wheels carry no macOS level and always run.
+  const level = (wheel: LockedWheel) =>
+    platform(wheel) === 'any' ? 0 : (macFit(wheel.filename, macVersion!) ?? -1);
+  if (byLevel) left = left.filter((wheel) => level(wheel) >= 0);
+  // Before ranking: the best Python tag may be on a level this computer cannot run.
+  else if (new Set(left.map(platform)).size > 1) return null;
+  if (!left.length) return null;
+  left = best(left, (wheel) => pythonFit(wheel.filename, host.pythonMinor));
+  if (byLevel) left = best(left, level);
+  if (new Set(left.map(platform)).size > 1) return null;
+  left = best(left, (wheel) => buildNumber(wheel.filename));
+  return left.length === 1 ? left[0]! : null;
+}
+
+/**
+ * The large wheels uv is about to download, each the file uv itself would
+ * choose. A distribution whose choice cannot be told is left to uv: a wrong
+ * guess would download the same package twice.
  */
 export function planWheelPrefetch(
   lockText: string,
@@ -209,8 +306,8 @@ export function planWheelPrefetch(
         wheelMatchesHost(wheel.filename, resolvedHost),
     );
     // An unknown size (0) is measured before downloading.
-    const [only] = candidates;
-    if (candidates.length === 1 && (only!.size === 0 || only!.size >= minBytes)) plan.push(only!);
+    const wheel = chooseWheel(candidates, resolvedHost);
+    if (wheel && (wheel.size === 0 || wheel.size >= minBytes)) plan.push(wheel);
   }
   return plan;
 }
@@ -345,10 +442,12 @@ export function httpsRangeTransport(
 
 interface PartState {
   url: string;
-  sha256: string;
+  sha256: string | null;
   size: number;
   chunkBytes: number;
   done: number[];
+  /** Bytes at the start of unfinished chunks that are in the file, by chunk index. */
+  partial?: Record<string, number>;
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -377,10 +476,26 @@ export async function fileSha256(path: string): Promise<string> {
   });
 }
 
+/** One write may store only part of the buffer (a full disk, a size limit). */
+async function writeFully(handle: FileHandle, buffer: Buffer, position: number): Promise<void> {
+  let written = 0;
+  while (written < buffer.length) {
+    const { bytesWritten } = await handle.write(
+      buffer,
+      written,
+      buffer.length - written,
+      position + written,
+    );
+    if (bytesWritten <= 0) throw new Error('The disk did not take the downloaded data');
+    written += bytesWritten;
+  }
+}
+
 export interface SegmentedDownloadOptions {
   /** Candidate URLs for the same file, tried in order (a mirror, then the origin). */
   urls: readonly string[];
-  sha256: string;
+  /** Null when the caller has no hash and whatever reads the file checks it. */
+  sha256: string | null;
   size: number;
   connections: number;
   transport: RangeTransport;
@@ -393,6 +508,8 @@ export interface SegmentedDownloadOptions {
   stallMs?: number;
   /** Throughput floor before switching to the next URL (default {@link PREFETCH_MIN_BYTES_PER_SECOND}). */
   minBytesPerSecond?: number;
+  /** Floor once every source proved slow (default {@link PREFETCH_SLOWEST_BYTES_PER_SECOND}). */
+  slowestBytesPerSecond?: number;
   /** How long throughput must stay below the floor (default {@link PREFETCH_SLOW_WINDOW_MS}). */
   slowWindowMs?: number;
   /** Called when a blocked or too-slow source is abandoned for the next URL. */
@@ -403,8 +520,8 @@ export interface SegmentedDownloadOptions {
 
 /**
  * Download one file in byte ranges over `connections` connections into
- * `dest`, resuming the chunks a previous attempt finished, and verify its
- * sha256. Rejects (keeping finished chunks) when the file cannot be fetched.
+ * `dest`, resuming what previous attempts received, and verify its
+ * sha256. Rejects (keeping what arrived) when the file cannot be fetched.
  */
 export async function downloadSegmented(
   dest: string,
@@ -445,8 +562,22 @@ export async function downloadSegmented(
     await writeFile(statePath, JSON.stringify(state));
   }
   const done = new Set(state.done.filter((index) => index >= 0 && index < chunkCount));
-  const inFlight = new Map<number, number>();
   const chunkLength = (index: number) => Math.min(chunkBytes, size - index * chunkBytes);
+  /** Bytes received of each unfinished chunk, always counted from its start. */
+  const partial = new Map<number, number>();
+  for (const [name, bytes] of Object.entries(state.partial ?? {})) {
+    const index = Number(name);
+    if (
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < chunkCount &&
+      !done.has(index) &&
+      Number.isInteger(bytes) &&
+      bytes > 0 &&
+      bytes < chunkLength(index)
+    )
+      partial.set(index, bytes);
+  }
   let reportedAt = 0;
   let urlIndex = 0;
   const report = (force = false) => {
@@ -455,7 +586,7 @@ export async function downloadSegmented(
     reportedAt = now;
     let received = 0;
     for (const index of done) received += chunkLength(index);
-    for (const bytes of inFlight.values()) received += bytes;
+    for (const bytes of partial.values()) received += bytes;
     options.onProgress?.(received, new URL(options.urls[urlIndex]!).host);
   };
   report(true);
@@ -472,9 +603,13 @@ export async function downloadSegmented(
   // Throughput window; restarted whenever the source changes.
   let windowStart = Date.now();
   let windowBytes = 0;
+  /** Bytes per second measured on sources that were too slow, by URL index. */
+  const slowRates = new Map<number, number>();
+  /** Every source was tried and is slow: only {@link PREFETCH_SLOWEST_BYTES_PER_SECOND} counts. */
+  let slowLine = false;
   /** Move every worker to `options.urls[next]`, aborting requests still on the old source. */
-  const switchSource = (next: number, why: string) => {
-    if (next <= urlIndex || next >= options.urls.length) return;
+  const switchSource = (next: number, why: string, back = false) => {
+    if ((next <= urlIndex && !back) || next === urlIndex || next >= options.urls.length) return;
     const from = new URL(options.urls[urlIndex]!).host;
     urlIndex = next;
     const now = Date.now();
@@ -490,9 +625,19 @@ export async function downloadSegmented(
     report(true);
   };
   let saving = Promise.resolve();
+  let savedAt = Date.now();
   const saveState = () => {
-    const snapshot = JSON.stringify({ ...state, done: [...done].sort((a, b) => a - b) });
-    saving = saving.then(() => writeFile(statePath, snapshot)).catch(() => undefined);
+    savedAt = Date.now();
+    const snapshot = JSON.stringify({
+      ...state,
+      done: [...done].sort((a, b) => a - b),
+      partial: Object.fromEntries(partial),
+    });
+    // Replaced whole: a record cut off by a crash would discard the download.
+    saving = saving
+      .then(() => writeFile(`${statePath}.tmp`, snapshot))
+      .then(() => renameWithRetry(`${statePath}.tmp`, statePath, FILE_RENAME))
+      .catch(() => undefined);
     return saving;
   };
 
@@ -511,34 +656,45 @@ export async function downloadSegmented(
         }
         const url = options.urls[urlIndex]!;
         const current = source;
-        let position = start;
-        inFlight.set(index, 0);
+        const resumedAt = start + (partial.get(index) ?? 0);
+        let position = resumedAt;
         try {
           const body = await options.transport(
             url,
-            start,
+            resumedAt,
             end,
             AbortSignal.any([combined, current.signal]),
           );
           for await (const piece of body) {
             const buffer = Buffer.isBuffer(piece) ? piece : Buffer.from(piece);
             if (position + buffer.length > end + 1) throw new Error('Server sent too many bytes');
-            await handle.write(buffer, 0, buffer.length, position);
+            await writeFully(handle, buffer, position);
             position += buffer.length;
             receivedBytes += buffer.length;
-            inFlight.set(index, position - start);
+            partial.set(index, position - start);
             lastByteAt = Date.now();
+            if (lastByteAt - savedAt >= STATE_INTERVAL_MS) void saveState();
             report();
           }
           if (position !== end + 1) throw new Error('Connection closed early');
-          inFlight.delete(index);
+          partial.delete(index);
           done.add(index);
           await saveState();
           report();
           return;
         } catch (error) {
-          inFlight.delete(index);
+          // Every byte arrived before the connection broke; the hash still decides.
+          if (position === end + 1) {
+            partial.delete(index);
+            done.add(index);
+            await saveState();
+            report();
+            return;
+          }
           if (signal.aborted || internal.signal.aborted) throw error;
+          // A connection that delivered something is a drop, not a refusal: go on
+          // from there. The speed limits still end one that only trickles.
+          if (position > resumedAt) attempt = 1;
           // Moved to a faster source: the next round uses the new URL and
           // does not count against this chunk's attempts.
           if (current.signal.aborted) {
@@ -602,12 +758,25 @@ export async function downloadSegmented(
       windowStart = now;
       windowBytes = receivedBytes;
       if (rate >= minBytesPerSecond) return null;
-      if (urlIndex >= options.urls.length - 1) {
-        return new DownloadTooSlowError(
-          new URL(options.urls[urlIndex]!).host,
-          Math.floor(elapsed / 1000),
+      slowRates.set(urlIndex, rate);
+      if (slowLine || urlIndex >= options.urls.length - 1) {
+        const slowest = Math.min(
           minBytesPerSecond,
+          options.slowestBytesPerSecond ?? PREFETCH_SLOWEST_BYTES_PER_SECOND,
         );
+        const [fastest, best] = [...slowRates].reduce((a, b) => (b[1] > a[1] ? b : a));
+        if (best < slowest || (slowLine && rate < slowest)) {
+          return new DownloadTooSlowError(
+            new URL(options.urls[urlIndex]!).host,
+            Math.floor(elapsed / 1000),
+            slowest,
+          );
+        }
+        if (!slowLine) {
+          slowLine = true;
+          switchSource(fastest, `slower than another source`, true);
+        }
+        return null;
       }
       switchSource(urlIndex + 1, `below ${minBytesPerSecond} B/s`);
       return null;
@@ -649,12 +818,12 @@ export async function downloadSegmented(
       throw internal.signal.reason ?? failed.reason;
     }
   } finally {
+    await saveState();
     await handle.close();
-    await saving;
   }
   report(true);
   signal.throwIfAborted();
-  if ((await fileSha256(part)) !== sha256) {
+  if (sha256 !== null && (await fileSha256(part)) !== sha256) {
     await rm(part, { force: true });
     await rm(statePath, { force: true });
     throw new Error('The downloaded file does not match the hash pinned for it');
@@ -684,6 +853,8 @@ export interface PrefetchOptions {
   torchFallbackMirror?: string | null;
   /** Leave wheels below this to uv (default {@link PREFETCH_MIN_BYTES}). */
   minBytes?: number;
+  /** The lock these wheels come from: files of its other wheels are kept too. */
+  lockText?: string;
   /** Free space the rest of the install still needs after the prefetch. */
   reserveBytes?: number;
   log?: (line: string) => void;
@@ -796,7 +967,8 @@ export async function prefetchWheels(
   // Leftovers from a lock this install no longer uses only take space.
   const keep = new Set(wheels.map(folder));
   for (const entry of await readdir(options.dir).catch(() => [] as string[])) {
-    if (!keep.has(entry)) await rm(join(options.dir, entry), { recursive: true, force: true });
+    if (!keep.has(entry) && !options.lockText?.includes(`"sha256:${entry}`))
+      await rm(join(options.dir, entry), { recursive: true, force: true });
   }
   // Finished wheels already occupy disk space. Verify and reuse them before
   // budgeting new transfers, or a low-space retry downloads them again via uv.
