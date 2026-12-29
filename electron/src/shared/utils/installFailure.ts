@@ -24,6 +24,7 @@ import {
 export const INSTALL_FAILURE_CODES = [
   'WINDOWS_APP_CONTROL_BLOCKED',
   'ANTIVIRUS_BLOCKED',
+  'CERTIFICATE_UNTRUSTED',
   'EXEC_REFUSED',
   'GATEKEEPER_QUARANTINE',
   'EXEC_NOEXEC_MOUNT',
@@ -126,6 +127,7 @@ export function refusedProgram(message: string | undefined): string | undefined 
 }
 
 const SETUP_ISSUE_CODES: Record<string, InstallFailureCode> = {
+  certificate: 'CERTIFICATE_UNTRUSTED',
   space: 'DISK_FULL',
   access: 'RUNTIME_FOLDER_DENIED',
   files_locked: 'RUNTIME_FILES_LOCKED',
@@ -162,6 +164,24 @@ function nativeCode(evidence: FailureEvidence, message: string): InstallFailureC
   return 'NATIVE_CRASH';
 }
 
+const DATA_FOLDER_BUSY =
+  /\bDataDirectoryBusy: Another VoiceStudio backend is already using (.+?)\. Quit VoiceStudio/;
+const DATA_FOLDER_BUSY_MESSAGE = 'An earlier VoiceStudio engine is still running and is using';
+
+/** The data folder another engine still holds, when that is why this one could not start (#5087). */
+export function busyDataFolder(lines: readonly string[]): string | undefined {
+  for (const line of lines.slice(-60)) {
+    const folder = DATA_FOLDER_BUSY.exec(line)?.[1];
+    if (folder) return folder;
+  }
+  return undefined;
+}
+
+/** The fact, for the log and reports; the failure screen says what to do in the user's language. */
+export function busyDataFolderMessage(folder: string): string {
+  return `${DATA_FOLDER_BUSY_MESSAGE} ${folder}.`;
+}
+
 /** The most specific code the evidence supports, or `UNCLASSIFIED`. */
 export function classifyInstallFailure(evidence: FailureEvidence): InstallFailureCode {
   // Quoted log lines are evidence, not the cause (#3724).
@@ -176,6 +196,8 @@ export function classifyInstallFailure(evidence: FailureEvidence): InstallFailur
   if (block === 'antivirus' || (LOAD_REFUSED.test(message) && /Your antivirus/.test(message)))
     return 'ANTIVIRUS_BLOCKED';
   if (block || LOAD_REFUSED.test(message)) return 'WINDOWS_APP_CONTROL_BLOCKED';
+  // uv could not write a file an antivirus had taken for a virus.
+  if (/contains a virus|\(os error 225\)/i.test(message)) return 'ANTIVIRUS_BLOCKED';
 
   if (launchRefused(message)) {
     if (
@@ -189,6 +211,8 @@ export function classifyInstallFailure(evidence: FailureEvidence): InstallFailur
     return 'EXEC_REFUSED';
   }
 
+  if (message.startsWith(DATA_FOLDER_BUSY_MESSAGE) || DATA_FOLDER_BUSY.test(message))
+    return 'RUNTIME_FILES_LOCKED';
   if (inSyncedFolder(message)) return 'RUNTIME_IN_SYNCED_FOLDER';
   const native = nativeCode(evidence, message);
   if (native) return native;
@@ -280,6 +304,8 @@ export const FAILURE_GUIDANCE: Record<InstallFailureCode, FailureGuidance> = {
     hints: ['backend.hint_app_control_policy'],
   },
   ANTIVIRUS_BLOCKED: { cause: 'antivirus', hints: ['backend.hint_antivirus'] },
+  // The setup issue's own text says what to do.
+  CERTIFICATE_UNTRUSTED: NO_GUIDANCE,
   EXEC_REFUSED: { cause: 'spawn_blocked', hints: ['backend.hint_spawn_blocked'] },
   GATEKEEPER_QUARANTINE: { cause: 'gatekeeper', hints: ['backend.hint_gatekeeper'] },
   EXEC_NOEXEC_MOUNT: { cause: 'noexec', hints: ['backend.hint_noexec'] },

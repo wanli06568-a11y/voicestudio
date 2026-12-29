@@ -21,4 +21,20 @@ class PairingTest {
             assertThrows(input,ClientFailure::class.java) {PairingAddress.parse(input)}
         }
     }
+    @Test fun onlyConnectionStorageAndPermissionErrorsBlameThem() {
+        val known=ClientFailure("mobile.local.model_required")
+        assertSame(known,ClientFailure.from(known,"fallback"))
+        listOf(java.io.IOException("secret"),java.net.SocketTimeoutException(),SecurityException("secret")).forEach {assertEquals("fallback",ClientFailure.from(it,"fallback").key)}
+        val bug=ClientFailure.from(IllegalArgumentException("private words"),"fallback")
+        assertEquals("mobile.errors.unexpected",bug.key)
+        assertEquals(mapOf("code" to "IllegalArgumentException"),bug.params)
+    }
+    @Test fun aFullDeviceIsNeverBlamedOnTheConnection() {
+        for(text in listOf("write failed: ENOSPC (No space left on device)","No space left on device")) {
+            assertEquals("mobile.local.storage_required",ClientFailure.from(java.io.IOException(text),"fallback").key)
+            assertEquals("mobile.local.storage_required",ClientFailure.from(IllegalStateException("wrapped",java.io.IOException(text)).let {java.io.IOException(it)},"fallback").key)
+        }
+        assertEquals("fallback",ClientFailure.from(java.io.IOException("timeout"),"fallback").key)
+        assertEquals("fallback",ClientFailure.from(java.io.IOException(),"fallback").key)
+    }
 }

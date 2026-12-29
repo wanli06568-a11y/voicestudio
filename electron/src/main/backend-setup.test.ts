@@ -2,8 +2,11 @@
 import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { downloadProxyEnv, useResolvedProxy } from './proxy-env';
+import { setProxyResolver } from './system-proxy';
 const mocks = vi.hoisted(() => ({
   saveTorchVariant: vi.fn(),
   runtimeConfig: null as {
@@ -345,12 +348,14 @@ it('drains partial output without crashing when a child output pipe closes', () 
   };
 
   internal.attachLineReader(stream as unknown as NodeJS.ReadableStream, 'out');
-  stream.emit('data', 'last useful line');
+  stream.emit('data', 'VOICESTUDIO_IMPORT=torch\nlast useful line');
   expect(() =>
     stream.emit('error', Object.assign(new Error('pipe closed'), { code: 'EPIPE' })),
   ).not.toThrow();
   expect(supervisor.status.logTail).toContain('last useful line');
   expect(supervisor.status.logTail).not.toContain('pipe closed');
+  // Setup shows these lines: a probe marker reads as words.
+  expect(supervisor.status.logTail).toContain('Checking torch');
 });
 
 it('uses the lightweight health contract for recurring liveness probes', async () => {
@@ -840,6 +845,37 @@ it('exposes actionable storage failures without requiring log parsing', async ()
   );
   await supervisor.setupRuntime();
   expect(supervisor.status.setupIssue).toBe('torch_dll_init_failed');
+  await supervisor.shutdown();
+});
+
+// A failed uv command rejects with only its exit code; the reason is in stderr.
+it.each([
+  ['certificate', '  Caused by: invalid peer certificate: UnknownIssuer'],
+  ['space', '  Caused by: No space left on device (os error 28)'],
+  ['access', '  Caused by: Permission denied (os error 13)'],
+  [undefined, '  Caused by: something new'],
+])('names what uv reported when setup fails (%s)', async (issue, cause) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new Error('no backend');
+    }),
+  );
+  vi.stubEnv('OMNIVOICE_BACKEND_CMD', '');
+  vi.stubEnv('VOICESTUDIO_SKIP_BACKEND', '');
+  mocks.install.mockRejectedValue(
+    Object.assign(new Error('Runtime setup exited with code 2'), {
+      code: 2,
+      stderr: `Resolved 200 packages\nerror: Failed to install: torch\n${cause}\n`,
+    }),
+  );
+  const supervisor = new BackendSupervisor();
+  await supervisor.start();
+  await supervisor.setupRuntime();
+  expect(supervisor.status.setupIssue).toBe(issue);
+  expect(supervisor.status.message).toBe(
+    `Runtime setup exited with code 2\nerror: Failed to install: torch\n${cause}`,
+  );
   await supervisor.shutdown();
 });
 
@@ -1378,6 +1414,55 @@ it('leaves an engine that crashed before it ever served on the failure screen', 
   await vi.advanceTimersByTimeAsync(60_000);
   await recovery;
   expect(restart).not.toHaveBeenCalled();
+  expect(supervisor.status.autoRestartAt).toBeUndefined();
+  vi.useRealTimers();
+});
+
+it('tries again while the engine before it still holds the data folder (#5087)', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  const supervisor = new BackendSupervisor();
+  const internal = supervisor as unknown as {
+    generation: number;
+    childErrorLog: string[];
+    restart: () => Promise<void>;
+    recoverAfterChildExit: (
+      gen: number,
+      code: number | null,
+      signal: NodeJS.Signals | null,
+    ) => Promise<void>;
+  };
+  const restart = vi.fn(async () => {
+    internal.generation++;
+  });
+  internal.restart = restart;
+  internal.generation = 1;
+  const crash = internal.recoverAfterChildExit(1, 134, null);
+  await vi.advanceTimersByTimeAsync(10_500);
+  await crash;
+  expect(supervisor.status.lastCrash?.exitCode).toBe(134);
+  // It never served, so nothing but the held folder allows a restart.
+  internal.childErrorLog.push(
+    'core.runtime_owner.DataDirectoryBusy: Another VoiceStudio backend is already using C:\\data. ' +
+      'Quit VoiceStudio (or run "voicestudio stop"), or set OMNIVOICE_DATA_DIR to a different ' +
+      'folder, then start this backend again.',
+    'ERROR:    Application startup failed. Exiting.',
+    'frames = "".join(traceback.format_stack(limit=6)).strip()',
+  );
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const recovery = internal.recoverAfterChildExit(internal.generation, 3, null);
+    await vi.advanceTimersByTimeAsync(10_500);
+    expect(supervisor.status.message).toBe(
+      'An earlier VoiceStudio engine is still running and is using C:\\data.',
+    );
+    expect(supervisor.status.failure?.code).toBe('RUNTIME_FILES_LOCKED');
+    // A report still names the crash that came first, not the tries after it.
+    expect(supervisor.status.lastCrash?.exitCode).toBe(134);
+    await vi.advanceTimersByTimeAsync(31_000);
+    await recovery;
+    // Five tries, then the failure screen stays.
+    expect(restart).toHaveBeenCalledTimes(Math.min(attempt, 5));
+  }
   expect(supervisor.status.autoRestartAt).toBeUndefined();
   vi.useRealTimers();
 });
@@ -2002,5 +2087,40 @@ it('never puts the environment in the folder an update replaces (#4962)', async 
     expect(basename(chosen)).toBe('VoiceStudio');
   } finally {
     getPath.mockRestore();
+  }
+});
+
+it('looks up the system proxy before the first setup download', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new Error('no backend');
+    }),
+  );
+  vi.stubEnv('OMNIVOICE_BACKEND_CMD', '');
+  vi.stubEnv('VOICESTUDIO_SKIP_BACKEND', '');
+  for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY']) {
+    vi.stubEnv(name, undefined);
+    vi.stubEnv(name.toLowerCase(), undefined);
+  }
+  const listener = createServer((socket) => socket.end()).listen(0, '127.0.0.1');
+  await vi.waitFor(() => expect(listener.listening).toBe(true));
+  const address = `127.0.0.1:${(listener.address() as AddressInfo).port}`;
+  setProxyResolver(async () => `PROXY ${address}`);
+  let proxy: string | undefined;
+  mocks.install.mockImplementation(async () => {
+    proxy = downloadProxyEnv({}, 'linux').HTTPS_PROXY;
+    throw new Error('offline');
+  });
+  const supervisor = new BackendSupervisor();
+  try {
+    await supervisor.start();
+    await supervisor.setupRuntime();
+    expect(proxy).toBe(`http://${address}`);
+  } finally {
+    setProxyResolver(undefined);
+    useResolvedProxy(undefined);
+    listener.close();
+    await supervisor.shutdown();
   }
 });

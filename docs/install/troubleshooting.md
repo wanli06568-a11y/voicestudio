@@ -68,6 +68,20 @@ Windows Smart App Control, WDAC or AppLocker refused to run the engine or load o
 
 Your antivirus quarantined or refused an engine file. Restore the file, add the runtime folder to its exclusions, then retry.
 
+### `CERTIFICATE_UNTRUSTED`
+
+A download was refused because its certificate is not signed by an issuer this computer knows (`invalid peer certificate: UnknownIssuer`). A company proxy, or antivirus that scans HTTPS, replaces the certificate with its own.
+
+When the setup tool does not know the issuer, runtime setup and engine installs run it once more with the certificates your computer trusts (`UV_SYSTEM_CERTS=1`) and keep using them for that run. The app's own resumable downloads of large packages do the same. The checks of pinned file hashes stay the same. An expired certificate or a wrong host name is not retried. If you set `UV_SYSTEM_CERTS` or `UV_NATIVE_TLS` yourself, your value is used and nothing is retried: if it is `0`, remove it first, because the computer's certificates were then never tried.
+
+This message therefore means the computer does not trust the certificate either:
+
+- Ask your IT team to install the proxy's certificate on this computer.
+- Turn off HTTPS scanning in the antivirus.
+- Or use another network.
+
+Then press **Retry**.
+
 ### `EXEC_REFUSED`
 
 The OS refused to run the engine and left no evidence of what refused it. Smart App Control in Evaluation mode only audits launches, so that setting alone leaves this failure under `EXEC_REFUSED`. Add the runtime folder to your security software's exclusions, make sure it is not in a cloud-synced folder, then retry. If it persists, send the in-app report: it records the program, its signature and any blocks Windows logged.
@@ -106,6 +120,8 @@ interrupted wheel is kept incomplete rather than published as a finished file.
 
 The connection dropped during a runtime download, as in `peer closed connection without sending TLS close_notify`. Retry keeps finished packages and resumes large multi-connection downloads (including the CPU, ROCm and cu126 PyTorch wheels), but other partial downloads start again. The same advice as `RUNTIME_DOWNLOAD_STALLED` applies if it repeats. The setup screen names the host that could not be reached: when it is `github.com`, choose the China, Russia or Restricted download region so GitHub downloads go through its proxy.
 
+Setup uses the proxy set on your computer, including an automatic proxy script (PAC), on macOS, Windows and Linux. `HTTP_PROXY`, `HTTPS_PROXY` or `ALL_PROXY`, if set before VoiceStudio starts, take precedence. A proxy that does not answer is skipped. Model downloads after setup connect directly, or through the proxy in **Settings → Network**. If neither Hugging Face nor its mirror answers, they try the computer's proxy by themselves, unless you chose a download server yourself. A change of network counts from the next start.
+
 ### `DISK_FULL`
 
 The drive holding the runtime is full. The setup screen shows the free and needed space beside the runtime folder and offers **Choose another folder** as its main action; or free space and press **Retry**.
@@ -117,6 +133,8 @@ VoiceStudio cannot write to the runtime folder. Choose another folder, or fix th
 ### `RUNTIME_FILES_LOCKED`
 
 Another program has runtime files open, usually a second VoiceStudio or a security scan. Close it, wait for the scan to finish, then retry.
+
+`An earlier VoiceStudio engine is still running and is using ...` means the previous engine has not closed yet, for example because Windows is still saving a crash report. VoiceStudio tries again by itself a few times. If the message stays, quit VoiceStudio completely (also from the tray) or restart the computer, then press **Retry**.
 
 ### `RUNTIME_IN_SYNCED_FOLDER`
 

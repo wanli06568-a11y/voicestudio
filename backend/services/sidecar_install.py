@@ -68,7 +68,7 @@ from typing import Any, Callable, Iterable, NamedTuple, Optional
 
 from core.config import DATA_DIR, get_engines_dir
 from core.contained_subprocess import OwnedPopen, WindowsJobPopen, spawn_owned
-from engines import ace_music
+from engines import ace_music, moss_sfx
 from engines._pth_ascii import make_pth_files_ascii
 
 logger = logging.getLogger("omnivoice.sidecar_install")
@@ -124,6 +124,8 @@ _RC_STALLED = -2
 # compression GitHub may change). An archive that matches is the reviewed
 # source whichever server sent it, so these may also come from the proxy.
 _SOURCE_DIGESTS = {
+    "4e8e3e36d4d9c991d16a3e65a4b7099d406b9ed8":  # MOSS-SoundEffect on MLX
+        "45c0169134b88862906c53ff348cff5eb22149c2636962f531979009ed4f9386",
     "929bfb7546387d5b4a5ef3135612af0c768a3977":  # ACE-Music
         "ad9fc98b5e1e6d54bbfc9e438095b4b63d3d3c2fd92bb5abcb51942cf8986b03",
     "074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc":  # CosyVoice
@@ -652,6 +654,72 @@ def _pyworld_install_args(
     return ("{checkout}/third_party/PyWorld",)
 
 
+_SFX_CUDA_SPEC = SidecarSpec(
+    engine_id="moss-soundeffect",
+    display_name="MOSS-SoundEffect v2.0",
+    repo_url="https://github.com/OpenMOSS/MOSS-TTS.git",
+    tarball_url=(
+        "https://github.com/OpenMOSS/MOSS-TTS/archive/"
+        "934d6826b084c46a0d033402174d5f8ac4ed2519.tar.gz"
+    ),
+    checkout_dirname="MOSS-TTS",
+    env_var="OMNIVOICE_MOSS_SFX_DIR",
+    probe_module="moss_soundeffect_v2",
+    source_revision="934d6826b084c46a0d033402174d5f8ac4ed2519",
+    source_required_path="moss_soundeffect_v2/pyproject.toml",
+    # Upstream requires-python is >=3.12.
+    venv_args=("--python", "3.12"),
+    install_args=("-e", "{checkout}/moss_soundeffect_v2"),
+    torch_pins=("torch==2.9.0", "torchaudio==2.9.0", "torchvision==0.24.0"),
+    weights_repo_id=moss_sfx.CUDA_WEIGHTS[0],
+    weights_revision=moss_sfx.CUDA_WEIGHTS[1],
+    weights_subdir="checkpoints",
+    weights_config_names=("model_index.json",),
+    host_supported=_sfx_host,
+    docs_path="docs/engines/moss-soundeffect.md",
+    # ~8 GB venv (CUDA torch + gradio + audiotools) and 11.2 GB of weights.
+    required_bytes=22 * _GIB,
+    weights_bytes=moss_sfx.CUDA_WEIGHTS[2],
+    dependency_bytes=8 * _GIB,
+    temporary_free_bytes=8 * _GIB,
+    disk_confidence="estimated",
+    installed_probe=_sfx_installed,
+)
+
+# The same engine on Apple Silicon: a community MLX port (Apache-2.0) at the
+# reviewed commit, with its own 4-bit conversion of the weights. Its
+# pyproject.toml leaves out four packages it imports, so they are named here.
+_SFX_MLX_SPEC = SidecarSpec(
+    engine_id="moss-soundeffect",
+    display_name="MOSS-SoundEffect v2.0",
+    repo_url="https://github.com/xocialize/moss-soundeffect-mlx.git",
+    tarball_url=(
+        "https://github.com/xocialize/moss-soundeffect-mlx/archive/"
+        "4e8e3e36d4d9c991d16a3e65a4b7099d406b9ed8.tar.gz"
+    ),
+    checkout_dirname="moss-soundeffect-mlx",
+    env_var="OMNIVOICE_MOSS_SFX_DIR",
+    probe_module="moss_sfx_mlx.pipeline_mlx",
+    source_revision="4e8e3e36d4d9c991d16a3e65a4b7099d406b9ed8",
+    source_required_path="moss_sfx_mlx/pipeline_mlx.py",
+    venv_args=("--python", "3.12"),
+    install_args=("-e", "{checkout}", "mlx==0.32.4", "mlx-lm==0.29.1",
+                  "transformers==4.57.1", "ftfy", "regex", "tqdm"),
+    weights_repo_id=moss_sfx.MLX_WEIGHTS[0],
+    weights_revision=moss_sfx.MLX_WEIGHTS[1],
+    weights_subdir="checkpoints",
+    weights_config_names=("model_index.json",),
+    host_supported=_sfx_host,
+    docs_path="docs/engines/moss-soundeffect.md",
+    required_bytes=9 * _GIB,
+    weights_bytes=moss_sfx.MLX_WEIGHTS[2],
+    dependency_bytes=1 * _GIB,
+    temporary_free_bytes=2 * _GIB,
+    disk_confidence="estimated",
+    installed_probe=_sfx_installed,
+)
+
+
 SPECS: dict[str, SidecarSpec] = {
     "indextts2": SidecarSpec(
         engine_id="indextts2",
@@ -885,37 +953,7 @@ SPECS: dict[str, SidecarSpec] = {
     # pins numpy==1.26.4 / transformers==4.57.1 and CUDA 12.8 torch 2.9.0, so it
     # gets its own Python 3.12 venv; the weights are the diffusers-style v2.0
     # repository, downloaded only when the user clicks Install.
-    "moss-soundeffect": SidecarSpec(
-        engine_id="moss-soundeffect",
-        display_name="MOSS-SoundEffect v2.0",
-        repo_url="https://github.com/OpenMOSS/MOSS-TTS.git",
-        tarball_url=(
-            "https://github.com/OpenMOSS/MOSS-TTS/archive/"
-            "934d6826b084c46a0d033402174d5f8ac4ed2519.tar.gz"
-        ),
-        checkout_dirname="MOSS-TTS",
-        env_var="OMNIVOICE_MOSS_SFX_DIR",
-        probe_module="moss_soundeffect_v2",
-        source_revision="934d6826b084c46a0d033402174d5f8ac4ed2519",
-        source_required_path="moss_soundeffect_v2/pyproject.toml",
-        # Upstream requires-python is >=3.12.
-        venv_args=("--python", "3.12"),
-        install_args=("-e", "{checkout}/moss_soundeffect_v2"),
-        torch_pins=("torch==2.9.0", "torchaudio==2.9.0", "torchvision==0.24.0"),
-        weights_repo_id="OpenMOSS-Team/MOSS-SoundEffect-v2.0",
-        weights_revision="e35df4d82fbe87fcd5d14e5d100e349c0c3c076d",
-        weights_subdir="checkpoints",
-        weights_config_names=("model_index.json",),
-        host_supported=_sfx_host,
-        docs_path="docs/engines/moss-soundeffect.md",
-        # ~8 GB venv (CUDA torch + gradio + audiotools) and 11.2 GB of weights.
-        required_bytes=22 * _GIB,
-        weights_bytes=11_230_170_282,
-        dependency_bytes=8 * _GIB,
-        temporary_free_bytes=8 * _GIB,
-        disk_confidence="estimated",
-        installed_probe=_sfx_installed,
-    ),
+    "moss-soundeffect": _SFX_MLX_SPEC if moss_sfx.MLX else _SFX_CUDA_SPEC,
     # PyPI packages rather than repositories: nothing to clone, and the managed
     # root holds only the engine's own venv. The pins are the app's own
     # optional extras (a test ties the two together), so the engine runs the
@@ -1196,6 +1234,10 @@ def _expand(value: str, checkout: Path) -> str:
     ).replace(
         "{checkout}", str(checkout)
     )
+
+
+#: Every recipe, also the ones for another kind of computer than this one.
+ALL_SPECS = (*(s for s in SPECS.values() if s.engine_id != "moss-soundeffect"), _SFX_CUDA_SPEC, _SFX_MLX_SPEC)
 
 
 def get_spec(engine_id: str) -> Optional[SidecarSpec]:
@@ -1736,11 +1778,26 @@ _TRANSIENT_NETWORK_MARKERS = (
     "429 too many requests",
     "dns error",
 )
+# An untrusted issuer, which a proxy or antivirus causes; not an expired
+# certificate (the clock) or a wrong host name.
+_UNTRUSTED_CERTIFICATE = re.compile(
+    r"unknown ?issuer|unable to get local issuer|self[- ]signed certificate")
+# Either one set by the user is their choice; uv rejects an empty value.
+_UV_CERTIFICATE_ENV_VARS = ("UV_SYSTEM_CERTS", "UV_NATIVE_TLS")
+_CERTIFICATE_REMEDIATION = (
+    "A company proxy or antivirus replaces the download server's certificate and "
+    "this computer does not trust it either. Ask IT to install its certificate, "
+    "turn off HTTPS scanning, or use another network, then re-run the install."
+)
 _WINDOWS_LOCK_MARKERS = ("(os error 32)", "(os error 5)", "[winerror 32]", "[winerror 5]")
 _NETWORK_REMEDIATION = (
     "Check your internet connection, VPN or firewall; behind a proxy, set "
     "HTTPS_PROXY in Settings → Environment. Then re-run the install."
 )
+
+
+def _certificate_untrusted(lines: Iterable[str]) -> bool:
+    return bool(_UNTRUSTED_CERTIFICATE.search(_flat_output(lines)))
 
 
 def _packages_unreachable(lines: Iterable[str]) -> bool:
@@ -2832,13 +2889,17 @@ def _step_create_venv(spec: SidecarSpec, job: dict) -> None:
     uv_env = uv_subprocess_env(Path(get_engines_dir(DATA_DIR)))
     argv = [uv, "venv", str(venv_dir), *spec.venv_args]
     rc = _run_logged(job, argv, timeout=_UV_VENV_TIMEOUT_S, env=uv_env)
-    cause = _transient_cause(job.get("_last_run_output") or ()) if rc > 0 else None
+    output = job.get("_last_run_output") or ()
+    cause = _transient_cause(output) if rc > 0 and not _certificate_untrusted(output) else None
     if cause:
         _log(job, f"uv venv hit a temporary {cause} error; retrying once …")
         _pause(job, _RETRY_DELAY_S)
         _remove_tree(venv_dir)
         rc = _run_logged(job, argv, timeout=_UV_VENV_TIMEOUT_S, env=uv_env)
     if rc != 0 or not py.is_file():
+        if _certificate_untrusted(job.get("_last_run_output") or ()):
+            raise _StepError(f"uv venv failed (exit {rc}): untrusted certificate.",
+                             _CERTIFICATE_REMEDIATION)
         network = _transient_cause(job.get("_last_run_output") or ()) == "network"
         raise _StepError(
             f"uv venv failed (exit {rc}) at {venv_dir}.",
@@ -2932,6 +2993,9 @@ def _install_deps(spec: SidecarSpec, job: dict) -> None:
                 f"uv pip install failed (exit {rc}): no C++ compiler found.",
                 _missing_compiler_remediation(),
             )
+        if _certificate_untrusted(job.get("_last_run_output") or ()):
+            raise _StepError(f"uv pip install failed (exit {rc}): untrusted certificate.",
+                             _CERTIFICATE_REMEDIATION)
         output = job.get("_last_run_output") or ()
         package = None if _transient_cause(output) else _failed_package(output)
         if package:
@@ -3156,7 +3220,8 @@ def _run_uv_install(job: dict, argv: list[str], env: "dict[str, str]") -> int:
     if rc <= 0:  # success, timeout, spawn failure
         return rc
     output = list(job.get("_last_run_output") or ())
-    cause = _transient_cause(output)
+    # Running again cannot change a refused certificate; other sources still follow.
+    cause = None if _certificate_untrusted(output) else _transient_cause(output)
     if not cause or _output_shows_disk_full(output) or _output_shows_missing_compiler(output):
         return rc
     mirror = _user_index_mirror(env) if cause == "network" else None
@@ -3872,6 +3937,35 @@ def _wait_unless_cancelled(job: dict, proc: "subprocess.Popen", timeout: float) 
 def _run_logged(job: dict, argv: list[str], *, timeout: float,
                 env: "dict[str, str] | None" = None,
                 stall_watch: "_UvStallWatch | None" = None) -> int:
+    """:func:`_run_logged_once`, and every uv call of an install trusts this
+    computer's certificates once one of them met an issuer uv does not know.
+
+    A company proxy or antivirus adds its certificate to the system store, not
+    to uv's own list. Hashes are checked as before.
+    """
+    def run(run_env: "dict[str, str] | None") -> int:
+        return _run_logged_once(job, argv, timeout=timeout, env=run_env, stall_watch=stall_watch)
+
+    if Path(argv[0] or "").stem.lower() != "uv":
+        return run(env)
+
+    def trusting() -> int:
+        return run({**(os.environ if env is None else env), "UV_SYSTEM_CERTS": "1"})
+
+    if job.get("_uv_system_certs"):
+        return trusting()
+    rc = run(env)
+    chosen = any(k in (os.environ if env is None else env) for k in _UV_CERTIFICATE_ENV_VARS)
+    if rc <= 0 or chosen or not _certificate_untrusted(job.get("_last_run_output") or ()):
+        return rc
+    job["_uv_system_certs"] = True
+    _log(job, "The download's certificate is not known to uv; using this computer's own certificates.")
+    return trusting()
+
+
+def _run_logged_once(job: dict, argv: list[str], *, timeout: float,
+                     env: "dict[str, str] | None" = None,
+                     stall_watch: "_UvStallWatch | None" = None) -> int:
     """Run *argv*, streaming combined stdout+stderr lines into the job log.
 
     Returns the exit code; -1 on timeout (process tree killed) or spawn

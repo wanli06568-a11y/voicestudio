@@ -1,4 +1,5 @@
 import { assertOutsideAppFolder, isInAppFolder } from './app-folder';
+import { readableProbeLine } from './runtime-import-probe';
 import { renameSyncWithRetry } from './rename-retry';
 import { replaceFileSync } from './replace-file-sync';
 import { localDataIdentity } from './local-data-identity';
@@ -23,6 +24,7 @@ import { pypiFilesHost } from './pypi-mirror';
 import { SetupLog, scrubSetupText } from './setup-log';
 import { checkSetupConnection, setupProbeUrl } from './setup-connection-check';
 import { downloadProxyEnv } from './proxy-env';
+import { modelDownloadProxy, refreshSystemProxy } from './system-proxy';
 import {
   installRuntime,
   MISSING_SYSTEM_LIBRARY_CODE,
@@ -43,6 +45,7 @@ import {
   type RuntimeRegion,
   runtimeRequiredGib,
 } from './runtime-project';
+import { setupErrorOutput, setupOutputIssue, shortSetupError } from './setup-output';
 import { detectSetupHardware, type SetupHardware } from './setup-hardware';
 import { collectHostSnapshot, freeGb, type HostSnapshot } from './host-snapshot';
 import {
@@ -55,6 +58,8 @@ import {
 } from './install-doctor';
 import { isNativeFaultExit } from '../shared/utils/nativeExit';
 import {
+  busyDataFolder,
+  busyDataFolderMessage,
   classifyInstallFailure,
   launchRefused,
   refusedProgram,
@@ -1445,6 +1450,7 @@ export class BackendSupervisor extends EventEmitter<{
         torchVariant: resolveTorchVariant().variant,
       });
       if (!url) return { status: 'unavailable', checkedAt: Date.now() };
+      await refreshSystemProxy();
       const result = await checkSetupConnection(url, downloadProxyEnv());
       this.setupLog.append(`Connection check: ${JSON.stringify(result)}`);
       return result;
@@ -1799,6 +1805,9 @@ export class BackendSupervisor extends EventEmitter<{
         this.setStage('failed', { message: plan.error });
         return;
       }
+      const modelProxy = await modelDownloadProxy();
+      if (gen !== this.generation) return;
+      setBackendOnlyEnv({ OMNIVOICE_SYSTEM_PROXY: modelProxy });
       this.spawnChild(plan, gen);
       if (gen !== this.generation || this.stage !== 'starting') return;
       void this.waitUntilReady(gen, startupBudgetMs());
@@ -1903,6 +1912,8 @@ export class BackendSupervisor extends EventEmitter<{
         // Keep reused Tauri environments unowned so uninstall never removes them.
         writeRuntimeLocation(runtimeRoot, true);
       }
+      await refreshSystemProxy();
+      if (gen !== this.generation || controller.signal.aborted) return;
       await installRuntime(
         backendRoot(),
         project,
@@ -2058,6 +2069,7 @@ export class BackendSupervisor extends EventEmitter<{
       if (gen === this.generation) {
         this.setupFailedDownloadSource = runtimeFailureDownloadSource(error);
         const code = (error as NodeJS.ErrnoException)?.code;
+        const output = setupErrorOutput(error);
         this.setupIssue =
           code === 'INTEL_MAC_UNSUPPORTED'
             ? (platformSetupIssue() ?? 'unsupported_platform')
@@ -2073,12 +2085,14 @@ export class BackendSupervisor extends EventEmitter<{
                       ? 'files_locked'
                       : ['EACCES', 'EPERM', 'EROFS'].includes(code || '')
                         ? 'access'
-                        : undefined;
+                        : setupOutputIssue(output);
         this.setupRequiredGib =
           code === 'ENOSPC' ? (error as { requiredGib?: number }).requiredGib : undefined;
         this.runtimeRepairFailed = this.repairAttempted;
         this.runtimeInterrupted = interrupted;
-        const message = runtimeFailureMessage(error);
+        const message = [runtimeFailureMessage(error), shortSetupError(output)]
+          .filter(Boolean)
+          .join('\n');
         this.pushLog('err', message);
         this.setStage('setup_required', { message });
       }
@@ -2720,7 +2734,8 @@ export class BackendSupervisor extends EventEmitter<{
       pending += chunk;
       const lines = pending.split(/[\r\n]+/);
       pending = lines.pop() ?? '';
-      for (const line of lines) if (line.length > 0) this.pushLog(stream, line, true, stale());
+      for (const line of lines)
+        if (line.length > 0) this.pushLog(stream, readableProbeLine(line), true, stale());
     });
     readable.on('end', flushPending);
     readable.on('error', (error: unknown) => {
@@ -2917,13 +2932,15 @@ export class BackendSupervisor extends EventEmitter<{
     // End every readiness/supervisor loop for the dead ownership generation
     // before publishing the terminal result.
     this.generation++;
-    const recorded = this.crashes.record(
-      code,
-      signal,
-      exitedAt - this.startedAt,
-      this.log,
-      exitedAt,
-    );
+    // The engine this one replaces still holds the data folder: Windows can keep
+    // a crashed process for a while to save its dump. Try again by itself (#5087).
+    const heldFolder = busyDataFolder(this.childErrorLog);
+    // Waiting for a predecessor is not a crash: recording each try would push the
+    // crash that explains it out of the journal and out of the report.
+    if (heldFolder) this.crashes.resetCapture(false);
+    const recorded = heldFolder
+      ? undefined
+      : this.crashes.record(code, signal, exitedAt - this.startedAt, this.log, exitedAt);
     this.exitCode = code;
     this.exitSignal = signal;
     const bindFailure =
@@ -2990,17 +3007,21 @@ export class BackendSupervisor extends EventEmitter<{
       return;
     }
     // An engine that was serving and then died is restarted on its own, with
-    // backoff and a crash-loop limit. One that never started is not: that
-    // crash repeats, and its failure screen names the fix.
-    const wait = this.readyGeneration === gen ? this.autoRestarts.next(exitedAt) : null;
+    // backoff and a crash-loop limit. One that never started is not, unless it
+    // was only waiting for its predecessor: that crash repeats, and its failure
+    // screen names the fix.
+    const wait =
+      this.readyGeneration === gen || heldFolder ? this.autoRestarts.next(exitedAt) : null;
     if (wait !== null) this.autoRestartAt = Date.now() + wait;
     this.setStage('crashed', {
       // The child was ours: the failure belongs to the managed runtime, and a
       // report that says "Managed: false" sends the triage the wrong way.
       managed: true,
-      message: startup
-        ? `Backend failed to start during '${startup.step}' (${why}): ${startup.reason}`
-        : `Backend exited unexpectedly (${why}).${lastLine ? ` Last output: ${lastLine}` : ''}${stderrTail(this.childErrorLog)}`,
+      message: heldFolder
+        ? busyDataFolderMessage(heldFolder)
+        : startup
+          ? `Backend failed to start during '${startup.step}' (${why}): ${startup.reason}`
+          : `Backend exited unexpectedly (${why}).${lastLine ? ` Last output: ${lastLine}` : ''}${stderrTail(this.childErrorLog)}`,
     });
     if (wait === null) return;
     const crashedGeneration = this.generation;

@@ -336,8 +336,11 @@ export function BackendGate({ children, repairDock }: BackendGateProps) {
   // gave the user, and their report, nothing to act on (#4902).
   const unexplainedSetup =
     setup && !cause && !status.setupIssue && !status.runtimeRepairFailed && !status.diagnosis;
-  const problemText =
-    (failed || setup) && status.message && !status.diagnosis && !(cause && !setup)
+  // The engine before this one has not closed yet (#5087).
+  const heldByEarlierEngine = failed && failureCode === 'RUNTIME_FILES_LOCKED';
+  const problemText = heldByEarlierEngine
+    ? t('backend.setup_files_locked')
+    : (failed || setup) && status.message && !status.diagnosis && !(cause && !setup)
       ? status.message === 'VOICESTUDIO_PROXY_BYPASS_UNSUPPORTED'
         ? t('backend.proxy_bypass_help')
         : unexplainedSetup
@@ -353,7 +356,7 @@ export function BackendGate({ children, repairDock }: BackendGateProps) {
               )
             : status.message
       : null;
-  const logText = [(cause || setup) && status.message, ...status.logTail]
+  const logText = [(cause || setup || heldByEarlierEngine) && status.message, ...status.logTail]
     .filter(Boolean)
     .join('\n');
   const canTroubleshoot = !installing && (setupFailed || failed || logText.length > 0);
@@ -601,7 +604,12 @@ export function BackendGate({ children, repairDock }: BackendGateProps) {
                   : 'divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50 bg-card/20 empty:hidden'
               }
             >
-              <DiagnosticConsent askUnanswered={welcome} />
+              <DiagnosticConsent
+                // Read again when installing starts: an answer given before it is done with.
+                key={installing ? 'installing' : 'asking'}
+                askUnanswered={welcome}
+                onlyUnanswered={installing}
+              />
               {setup && (
                 <SetupAnalyticsConsent
                   askUnanswered={welcome}
